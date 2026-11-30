@@ -49,6 +49,26 @@ document.documentElement.style.setProperty('--tex', 'url(' + IMG.tex + ')');
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const wa = m => 'https://wa.me/' + WA + '?text=' + encodeURIComponent(m);
 
+/* aviso rápido no rodapé da tela (como na Pão na Chapa): "Adicionado à sacola", "Dados salvos"... */
+let toastT = 0;
+function toast(msg, link, erro) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  if (link) {
+    const a = document.createElement('a');
+    a.href = link.href;
+    a.textContent = link.txt;
+    t.append(' ', a);
+  }
+  t.classList.toggle('erro', !!erro);
+  t.hidden = false;
+  requestAnimationFrame(() => t.classList.add('on'));
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.classList.remove('on'); setTimeout(() => (t.hidden = true), 300); }, 3200);
+}
+window.toast = toast;
+
 const CAMP = {
   t: 'A maior Black da nossa história',
   s: 'Semana 1 · 06/11 a 12/11 · peças com preço fixo',
@@ -157,12 +177,16 @@ $$('.st').forEach(e => {
 
 /* rotas */
 
-const R = ['home', 'masculino', 'feminino', 'novidades', 'cashback', 'bastidores', 'vagas', 'loja', 'produtos', 'carrinho', 'conta', 'categorias', 'favoritos', 'admin', 'login', 'cadastro', 'recuperar', 'politicas', 'colecao', 'finalizar'];
+const R = ['home', 'masculino', 'feminino', 'novidades', 'cashback', 'bastidores', 'vagas', 'loja', 'produtos', 'carrinho', 'conta', 'categorias', 'favoritos', 'admin', 'login', 'cadastro', 'recuperar', 'politicas', 'colecao', 'finalizar', 'pedido'];
 const nav = document.getElementById('nav'), mt = document.getElementById('mt'), ov = document.getElementById('ov');
 
 function route() {
   let h = location.hash.slice(1);
-  let colSlug = null;
+  let colSlug = null, pedidoId = null;
+  if (h.indexOf('pedido/') === 0) {
+    pedidoId = decodeURIComponent(h.slice(7));
+    h = 'pedido';
+  }
   if (h.indexOf('colecao/') === 0) {
     colSlug = decodeURIComponent(h.slice(8));
     h = 'colecao';
@@ -171,7 +195,7 @@ function route() {
 
   /* áreas que exigem login: sem conta, a pessoa vai para Entrar e depois volta para cá */
   if (semLogin() && PRIVADAS[h]) {
-    pedirLogin(PRIVADAS[h], '#' + h);
+    pedirLogin(PRIVADAS[h], '#' + h + (pedidoId ? '/' + pedidoId : ''));
     return;
   }
 
@@ -181,7 +205,7 @@ function route() {
     return;
   }
 
-  const cur = ['login', 'cadastro', 'recuperar', 'favoritos', 'admin'].includes(h) ? 'conta' : h === 'produtos' ? 'categorias' : h === 'finalizar' ? 'carrinho' : h;
+  const cur = ['login', 'cadastro', 'recuperar', 'favoritos', 'admin'].includes(h) ? 'conta' : h === 'produtos' ? 'categorias' : h === 'finalizar' ? 'carrinho' : h === 'pedido' ? 'conta' : h;
 
   if (h === 'favoritos' || h === 'admin') {
     tab = h;
@@ -211,6 +235,7 @@ function route() {
   mt.setAttribute('aria-expanded', 'false');
   mt.textContent = 'Menu';
   document.body.classList.remove('lock');
+  if (h === 'pedido' && window.BrandsPedido) window.BrandsPedido.detalhe(pedidoId, $('#pdbox'));
   if (h === 'colecao' && window.renderColecao) window.renderColecao(colSlug);
   else {
     /* o botão "Veja também" é só da página de coleção */
@@ -235,6 +260,7 @@ let authReady = !sbClient; /* fica true quando o Supabase responde se há sessã
 const PRIVADAS = {
   carrinho: 'Entre ou crie sua conta para ver sua sacola.',
   finalizar: 'Entre ou crie sua conta para finalizar o pedido.',
+  pedido: 'Entre na sua conta para ver o pedido.',
   conta: 'Entre ou crie sua conta para acessar sua área.',
   favoritos: 'Entre ou crie sua conta para ver seus favoritos.',
   admin: 'Entre com sua conta da equipe da loja.'
@@ -270,8 +296,8 @@ function irDepoisDoLogin() {
 
 /* chamado quando o estado do login muda */
 function guardRoute() {
-  const h = location.hash.slice(1);
-  if (semLogin() && PRIVADAS[h]) pedirLogin(PRIVADAS[h], '#' + h);
+  const h = location.hash.slice(1).split('/')[0];
+  if (semLogin() && PRIVADAS[h]) pedirLogin(PRIVADAS[h], location.hash);
   else if (logado() && (h === 'login' || h === 'cadastro')) irDepoisDoLogin();
 }
 
@@ -528,7 +554,8 @@ function add(id, s) {
   const k = cart.find(x => x.id == id && x.s === s);
   k ? k.q++ : cart.push({ id: +id, s, q: 1 });
   upCart();
-  od(true);
+  const p = byId(id);
+  toast((p ? p.n + (s && s !== SEM_TAM ? ' (' + s + ')' : '') : 'Peça') + ' na sacola.', { href: '#carrinho', txt: 'Ver sacola' });
 }
 
 /* ==========================================
@@ -623,34 +650,29 @@ function currentProfile() {
 }
 
 function racc() {
-  const TL = [
-    ['favoritos', 'Favoritos', '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.4A4 4 0 0119 10c0 5.6-7 10-7 10z"/>'],
-    ['pedidos', 'Pedidos', '<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 016 0"/>'],
-    ['enderecos', 'Endereços', '<path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>'],
-    ['dados', 'Meus dados', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>'],
-    ['config', 'Ajustes', '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1-2.1"/>']
-  ];
+  /* abas de Minha conta (mesma estrutura da Pão na Chapa) */
+  const TL = [['pedidos', 'Meus pedidos'], ['dados', 'Dados pessoais'], ['enderecos', 'Endereços'], ['favoritos', 'Favoritos'], ['config', 'Ajustes']];
 
   const u = currentProfile();
   /* painel: vendedor e admin (a permissão de verdade é conferida no banco) */
   const isAdmin = ['admin', 'vendedor'].includes(sbProfile?.role) && sbProfile?.ativo !== false;
-
-  if (isAdmin) {
-    TL.push(['admin', 'Painel', '<path d="M5 20V10M12 20V4M19 20v-7"/>']);
-  }
+  const PAPEL = { admin: 'Administrador', vendedor: 'Vendedor', entregador: 'Entregador' };
 
   /* só tira do painel depois de saber o perfil (ao abrir o site direto em #admin o perfil ainda está carregando) */
   const perfilCarregando = tab === 'admin' && (!authReady || (sbUser && !sbProfile));
   if (tab === 'admin' && !isAdmin && !perfilCarregando) tab = 'pedidos';
 
-  $('#pf').innerHTML = '<div class="phd">' + (
-    u
-      ? `<div><h1 style="font-size:2.2rem">Olá, ${esc(u.n.split(' ')[0])}</h1><p class="sm" style="margin:0">${esc(u.e)}</p></div><button class="chip" data-logout>Sair</button>`
-      : '<a class="login-card" href="#login"><span>Entrar / Cadastre-se</span><b>›</b></a>'
-  ) + '</div><span class="promo">15% de cashback na sua próxima compra</span>';
+  const nome = u ? u.n : '';
+  $('#pf').innerHTML = u
+    ? `<div class="conta-topo"><div class="conta-quem"><span class="conta-av" aria-hidden="true">${esc((nome || '?').trim().charAt(0).toUpperCase())}</span>
+        <div><p class="conta-eye">Minha conta</p><h1>Olá, ${esc(nome.split(' ')[0])}</h1><p class="conta-mail">${esc(u.e)}</p>
+        ${PAPEL[sbProfile?.role] ? `<p class="conta-papel">Perfil: <span>${PAPEL[sbProfile.role]}</span></p>` : ''}</div></div>
+        <div class="conta-acoes">${isAdmin ? '<button class="btn red" data-tab="admin">Painel da loja</button>' : ''}<button class="btn ghost" data-logout>Sair da conta</button></div></div>
+        <p class="promo">15% de cashback na sua próxima compra</p>`
+    : '<div class="phd"><a class="login-card" href="#login"><span>Entrar / Cadastre-se</span><b>›</b></a></div>';
 
-  $('#tabs').innerHTML = TL.map(([k, n, d]) =>
-    `<button class="tile2${tab === k ? ' on' : ''}" data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${n}</span></button>`
+  $('#tabs').innerHTML = TL.map(([k, n]) =>
+    `<button class="${tab === k ? 'on' : ''}" data-tab="${k}"${tab === k ? ' aria-current="page"' : ''}>${n}</button>`
   ).join('');
 
   /* painel já aberto (ex.: a sessão foi renovada): não recarrega para não perder o que está sendo editado */
@@ -693,7 +715,7 @@ function racc() {
   $('#ac').innerHTML = h + (
     tab === 'admin' || (tab === 'pedidos' && window.BrandsPedido && sbUser)
       ? ''
-      : '<p class="sm" style="margin-top:24px">Favoritos, pedidos de demonstração e endereços ficam salvos neste aparelho.</p>'
+      : '<p class="sm" style="margin-top:24px">Favoritos e endereços ficam salvos neste aparelho.</p>'
   );
 
   if (tab === 'config') $('#th').value = cfg.theme || 'auto';
@@ -907,7 +929,7 @@ document.addEventListener('click', e => {
   else if (D.sa !== undefined) {
     const g = i => $('#' + i).value.trim();
 
-    if (!g('a_r') || !g('a_z')) return;
+    if (!g('a_r') || !g('a_z')) return toast('Preencha pelo menos o CEP e a rua.', null, true);
 
     addr.push({
       n: g('a_n'),
@@ -921,11 +943,13 @@ document.addEventListener('click', e => {
 
     sv('b_addr', addr);
     racc();
+    toast('Endereço salvo.');
   }
   else if (D.da !== undefined) {
     addr.splice(+D.da, 1);
     sv('b_addr', addr);
     racc();
+    toast('Endereço removido.');
   }
   else if (D.sm !== undefined) {
     saveProfile();
@@ -957,6 +981,7 @@ document.addEventListener('click', e => {
     const id = +D.fav;
     fav = fav.includes(id) ? fav.filter(x => x !== id) : [...fav, id];
     sv('b_fav', fav);
+    toast(fav.includes(id) ? 'Salvo nos favoritos.' : 'Removido dos favoritos.', fav.includes(id) ? { href: '#favoritos', txt: 'Ver favoritos' } : null);
     t.classList.toggle('on', fav.includes(id));
     t.setAttribute('aria-pressed', fav.includes(id));
 
@@ -1324,6 +1349,7 @@ async function refreshAuthState(session) {
   }
 
   if (!$('#p-conta').hidden) racc();
+  if (!$('#p-pedido').hidden && window.BrandsPedido) window.BrandsPedido.detalhe(decodeURIComponent(location.hash.slice(8)), $('#pdbox'));
 
   /* agora já se sabe se há sessão: libera ou bloqueia as áreas que exigem login */
   authReady = true;
@@ -1375,6 +1401,7 @@ async function saveProfile() {
 
     await refreshAuthState(sbSession);
     $('#ms').textContent = 'Dados atualizados com sucesso.';
+    toast('Dados salvos.');
 
   } catch (error) {
     console.error(error);

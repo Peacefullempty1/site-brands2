@@ -106,7 +106,7 @@
     var main = S.root.querySelector('.pnl-main'), rolagem = main && !S.trocou ? main.scrollTop : 0;
     S.root.innerHTML =
       '<div class="pnl">' +
-      '<aside class="pnl-side"><p class="pnl-eye">Painel</p><p class="pnl-marca">BRANDS</p>' +
+      '<aside class="pnl-side"><p class="pnl-eye">Painel</p><a class="pnl-marca" href="#home" title="Ir para a página inicial">BRANDS</a>' +
       '<nav class="pnl-nav" aria-label="Seções do painel">' + secs.map(function (x) {
         var n = x[0] === 'pedidos' && S.pend ? '<i>' + S.pend + '</i>' : '';
         return '<button type="button" class="' + (S.sec === x[0] ? 'on' : '') + '" data-pn-sec="' + x[0] + '"' + (S.sec === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + n + '</button>';
@@ -147,6 +147,8 @@
     m.classList.toggle('erro', !!erro);
     m.classList.toggle('ok', !!t && !erro);
     if (t) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    /* aviso rápido no rodapé, como no resto do site (não para "Salvando..." e afins) */
+    if (t && window.toast && !/\.\.\.$/.test(t)) window.toast(t, null, !!erro);
   }
 
   /* ---------- auxiliares de dados ---------- */
@@ -305,7 +307,7 @@
       '<label><input type="checkbox" data-k="entrega_ativa"' + (o.entrega_ativa ? ' checked' : '') + '> Entrega em casa</label></div>' +
       '<div class="g2" style="margin-top:14px"><label class="fl">Prazo máximo da reserva (dias)<input class="in" type="number" min="0" max="30" data-k="reserva_dias" value="' + esc(o.reserva_dias) + '"></label>' +
       '<label class="fl">Pedido mínimo (R$, opcional)<input class="in" inputmode="decimal" data-k="pedido_minimo" placeholder="0" value="' + esc(o.pedido_minimo) + '"></label></div>' +
-      '<p class="sm">Com 2 dias, o cliente pode escolher buscar hoje, amanhã ou depois de amanhã (só dias com a loja aberta). Se não buscar até o fechamento do dia escolhido, o pedido é cancelado e as peças voltam ao estoque.</p></section>' +
+      '<p class="sm" id="pn-reserva-txt">' + textoReserva(o.reserva_dias) + '</p></section>' +
       '<section class="pn-bloco"><h3>PIX</h3><p class="sm">O cliente vê a chave depois de fazer o pedido e manda o comprovante pelo WhatsApp. Deixe em branco para não oferecer PIX.</p><div class="g2">' +
       '<label class="fl">Chave PIX<input class="in" data-k="pix_chave" maxlength="120" value="' + esc(o.pix_chave) + '"></label>' +
       '<label class="fl">Nome de quem recebe<input class="in" data-k="pix_nome" maxlength="80" value="' + esc(o.pix_nome) + '"></label></div></section>' +
@@ -318,6 +320,12 @@
           '<button type="button" class="chip' + (b.active ? '' : ' on') + '" data-pn-bativa="' + b.id + '">' + (b.active ? 'Desativar' : 'Ativar') + '</button>' +
           '<button type="button" class="pn-link perigo" data-pn-bexclui="' + b.id + '">' + (S.confirma === 'b:' + b.id ? 'Confirmar exclusão' : 'Excluir') + '</button></div>';
       }).join('') || '<p class="em">Nenhum bairro cadastrado. Sem bairros, a entrega não aparece para o cliente.</p>') + '</div></section>';
+  }
+
+  function textoReserva(d) {
+    d = Number(d);
+    var quando = !(d >= 0) ? '' : d === 0 ? 'só para buscar hoje' : d === 1 ? 'buscar hoje ou amanhã' : 'buscar de hoje até daqui a ' + d + ' dias';
+    return (quando ? 'O cliente pode escolher ' + quando + ' (só dias com a loja aberta). ' : '') + 'Se não buscar até o fechamento do dia escolhido, o pedido é cancelado e as peças voltam ao estoque.';
   }
 
   async function salvarEntrega(btn) {
@@ -836,6 +844,7 @@
       setK(S.edit.obj, k, v);
       if (t.matches('[data-pn-tams]') && e.type === 'input') { var g = S.root.querySelector('#pn-estoque'); if (g) g.innerHTML = gradeEstoque(S.edit.obj); }
       if (t.matches('[data-pn-slug]')) S.edit.slugManual = true;
+      if (k === 'reserva_dias') { var rt = S.root.querySelector('#pn-reserva-txt'); if (rt) rt.textContent = textoReserva(v); }
       if (t.matches('[data-pn-nomecol]') && !S.edit.slugManual) {
         S.edit.obj.slug = slugify(v);
         var s = S.root.querySelector('[data-pn-slug]'); if (s) s.value = S.edit.obj.slug;
