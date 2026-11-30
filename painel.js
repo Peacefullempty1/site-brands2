@@ -756,7 +756,7 @@
         '<label class="fl">Descrição curta (opcional)<textarea class="in" rows="2" maxlength="300" data-k="' + pre + 'description">' + esc(s.description) + '</textarea></label>' +
         '<div class="g2"><label class="fl">Preço (vazio = preço da peça ligada)<input class="in" inputmode="decimal" data-k="' + pre + 'price" value="' + esc(s.price) + '" placeholder="Ex.: 289,90"></label>' +
         '<label class="fl">Preço antigo, riscado (opcional)<input class="in" inputmode="decimal" data-k="' + pre + 'compare_price" value="' + esc(s.compare_price) + '" placeholder="Ex.: 399,90"></label></div>' +
-        '<div class="pn-cols">' + campoMidia(pre + 'media_url', s.media_url, 'Foto da peça em tela cheia', 'site', 'foto') +
+        '<div class="pn-cols">' + campoMidia(pre + 'media_url', s.media_url, 'Foto da peça em tela cheia', 'site', 'foto', true) +
         campoMidia(pre + 'thumb_url', s.thumb_url, 'Miniatura recortada (opcional)', 'site', 'foto', true) + '</div>' +
         '<div class="g2"><div class="pn-cores"><label class="fl">Cor clara do fundo<input type="color" data-k="' + pre + 'color_from" value="' + esc(s.color_from) + '"></label>' +
         '<label class="fl">Cor escura do fundo<input type="color" data-k="' + pre + 'color_to" value="' + esc(s.color_to) + '"></label></div>' +
