@@ -236,7 +236,7 @@ const PRIVADAS = {
   carrinho: 'Entre ou crie sua conta para ver sua sacola.',
   conta: 'Entre ou crie sua conta para acessar sua área.',
   favoritos: 'Entre ou crie sua conta para ver seus favoritos.',
-  admin: 'Entre com sua conta de administrador.'
+  admin: 'Entre com sua conta da equipe da loja.'
 };
 
 const logado = () => !!sbUser;
@@ -607,615 +607,6 @@ function rcatalogo() {
 const fi = (id, l, v, ty) => `<label class="fl">${l}<input class="in" id="${id}" type="${ty || 'text'}" value="${esc(v)}"></label>`;
 
 /* ==========================================
-   PAINEL ADMINISTRATIVO SUPABASE
-========================================== */
-
-let adminSection = 'dashboard';
-let adminEditingProduct = null;
-let adminCache = {
-  products: [],
-  categories: [],
-  inventory: [],
-  orders: [],
-  orderItems: [],
-  profiles: []
-};
-
-function adminNotice(message, error = false) {
-  const el = $('#admin-message');
-  if (!el) return;
-
-  el.textContent = message;
-  el.style.color = error ? 'var(--red)' : 'var(--ink)';
-}
-
-function adminDate(value) {
-  if (!value) return '—';
-
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-
-  return d.toLocaleString('pt-BR');
-}
-
-function adminStatusOptions(current) {
-  const statuses = [
-    'pendente',
-    'pago',
-    'em_preparacao',
-    'enviado',
-    'entregue',
-    'cancelado'
-  ];
-
-  return statuses.map(s =>
-    `<option value="${s}" ${s === current ? 'selected' : ''}>${s.replaceAll('_', ' ')}</option>`
-  ).join('');
-}
-
-function adminNavigation() {
-  const sections = [
-    ['dashboard', 'Visão geral'],
-    ['products', 'Produtos'],
-    ['categories', 'Categorias'],
-    ['inventory', 'Estoque'],
-    ['orders', 'Pedidos'],
-    ['customers', 'Clientes']
-  ];
-
-  return `<div class="admin-navigation" style="display:flex;gap:8px;flex-wrap:wrap;margin:18px 0">
-    ${sections.map(([id, label]) =>
-    `<button type="button" class="chip${adminSection === id ? ' on' : ''}" data-admin-section="${id}">${label}</button>`
-  ).join('')}
-  </div>`;
-}
-
-async function loadAdminPanel() {
-  if (!sbClient || !sbUser || sbProfile?.role !== 'admin') {
-    $('#ac').innerHTML = '<p class="em">Acesso restrito. Entre com uma conta de administrador.</p>';
-    return;
-  }
-
-  $('#ac').innerHTML = '<p class="sm">Carregando dados do painel...</p>';
-
-  try {
-    const [
-      productsResult,
-      categoriesResult,
-      inventoryResult,
-      ordersResult,
-      itemsResult,
-      profilesResult
-    ] = await Promise.all([
-      sbClient.from('products').select('*').order('created_at', { ascending: false }),
-      sbClient.from('categories').select('*').order('name'),
-      sbClient.from('inventory').select('*'),
-      sbClient.from('orders').select('*').order('created_at', { ascending: false }),
-      sbClient.from('order_items').select('*'),
-      sbClient.from('profiles').select('*').order('created_at', { ascending: false })
-    ]);
-
-    const results = [
-      ['Produtos', productsResult],
-      ['Categorias', categoriesResult],
-      ['Estoque', inventoryResult],
-      ['Pedidos', ordersResult],
-      ['Itens dos pedidos', itemsResult],
-      ['Clientes', profilesResult]
-    ];
-
-    const failed = results.filter(([name, result]) => result.error);
-
-    if (failed.length) {
-      console.error('Erros ao carregar painel:', failed);
-    }
-
-    adminCache = {
-      products: productsResult.data || [],
-      categories: categoriesResult.data || [],
-      inventory: inventoryResult.data || [],
-      orders: ordersResult.data || [],
-      orderItems: itemsResult.data || [],
-      profiles: profilesResult.data || []
-    };
-
-    renderAdminPanel();
-
-    if (failed.length) {
-      adminNotice(
-        'Algumas informações não puderam ser carregadas: ' +
-        failed.map(([name, result]) => name + ': ' + result.error.message).join(' | '),
-        true
-      );
-    }
-
-  } catch (error) {
-    console.error('Erro ao carregar painel administrativo:', error);
-    $('#ac').innerHTML = '<p class="em">Não foi possível carregar o painel. Confira sua conexão e as permissões do Supabase.</p>';
-  }
-}
-
-function renderAdminPanel() {
-  if (!sbUser || sbProfile?.role !== 'admin') return;
-
-  const products = adminCache.products;
-  const categories = adminCache.categories;
-  const inventory = adminCache.inventory;
-  const allOrders = adminCache.orders;
-  const customers = adminCache.profiles.filter(p => p.role !== 'admin');
-
-  const totalOrders = allOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-  const pendingOrders = allOrders.filter(o => !['entregue', 'cancelado'].includes(o.status)).length;
-
-  let content = '';
-
-  if (adminSection === 'dashboard') {
-    content = `
-      <div class="stats">
-        <div><b>${products.length}</b>Produtos cadastrados</div>
-        <div><b>${allOrders.length}</b>Pedidos registrados</div>
-        <div><b>${customers.length}</b>Clientes cadastrados</div>
-        <div><b>${Rm(totalOrders)}</b>Total em pedidos</div>
-      </div>
-
-      <div class="stats" style="margin-top:12px">
-        <div><b>${categories.length}</b>Categorias</div>
-        <div><b>${pendingOrders}</b>Pedidos em andamento</div>
-        <div><b>${inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0)}</b>Unidades em estoque</div>
-        <div><b>Administrador</b>Acesso autorizado</div>
-      </div>
-
-      <h3 style="margin-top:28px">Pedidos recentes</h3>
-      ${allOrders.slice(0, 5).map(order => `
-        <div class="od">
-          <div>
-            <b>Pedido #${esc(String(order.id).slice(0, 8))}</b>
-            <small>${adminDate(order.created_at)} · ${esc(order.status || 'pendente')}</small>
-          </div>
-          <b>${Rm(order.total)}</b>
-        </div>
-      `).join('') || '<p class="em">Ainda não existem pedidos no banco de dados.</p>'}
-    `;
-  }
-
-  if (adminSection === 'products') {
-    content = renderAdminProducts();
-  }
-
-  if (adminSection === 'categories') {
-    content = renderAdminCategories();
-  }
-
-  if (adminSection === 'inventory') {
-    content = renderAdminInventory();
-  }
-
-  if (adminSection === 'orders') {
-    content = renderAdminOrders();
-  }
-
-  if (adminSection === 'customers') {
-    content = renderAdminCustomers();
-  }
-
-  $('#ac').innerHTML = `
-    <section class="admin-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <h2 style="margin:0">Painel administrativo</h2>
-          <p class="sm" style="margin:5px 0 0">Dados conectados ao Supabase</p>
-        </div>
-        <button type="button" class="chip" data-admin-refresh>Atualizar dados</button>
-      </div>
-
-      ${adminNavigation()}
-
-      <p id="admin-message" class="sm" role="status" style="margin:12px 0"></p>
-
-      ${content}
-    </section>
-  `;
-}
-
-function renderAdminProducts() {
-  const editing = adminEditingProduct
-    ? adminCache.products.find(p => p.id === adminEditingProduct)
-    : null;
-
-  const categoryOptions = adminCache.categories.map(c =>
-    `<option value="${c.id}" ${editing?.category_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`
-  ).join('');
-
-  return `
-    <div class="od" style="display:block">
-      <h3>${editing ? 'Editar produto' : 'Cadastrar produto'}</h3>
-
-      <div class="g2">
-        ${fi('admin-product-name', 'Nome do produto', editing?.name || '')}
-        ${fi('admin-product-price', 'Preço (ex.: 99.90)', editing?.price ?? '', 'number')}
-        ${fi('admin-product-gender', 'Gênero (Masculino/Feminino)', editing?.gender || '')}
-        ${fi('admin-product-origin', 'Origem (Nacional/Importado)', editing?.origin || '')}
-        ${fi('admin-product-image', 'Imagem (chave em IMG ou caminho)', editing?.image_key || '')}
-      </div>
-
-      <label class="fl" style="display:block;margin-top:12px">
-        Descrição
-        <textarea class="in" id="admin-product-description" rows="3" style="width:100%">${esc(editing?.description || '')}</textarea>
-      </label>
-
-      <label class="fl" style="display:block;margin-top:12px">
-        Categoria
-        <select class="in" id="admin-product-category" style="width:100%">
-          <option value="">Sem categoria</option>
-          ${categoryOptions}
-        </select>
-      </label>
-
-      <label class="fl" style="display:block;margin-top:12px">
-        Tamanhos separados por vírgula
-        <input class="in" id="admin-product-sizes" value="${esc((editing?.sizes || []).join(', '))}" placeholder="P, M, G, GG" style="width:100%">
-      </label>
-
-      <label style="display:flex;align-items:center;gap:8px;margin:14px 0">
-        <input type="checkbox" id="admin-product-active" ${editing ? (editing.active ? 'checked' : '') : 'checked'}>
-        Produto ativo
-      </label>
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn red" data-admin-save-product>${editing ? 'Salvar alterações' : 'Cadastrar produto'}</button>
-        ${editing ? '<button type="button" class="btn ghost" data-admin-cancel-edit>Cancelar edição</button>' : ''}
-      </div>
-    </div>
-
-    <h3 style="margin-top:28px">Produtos cadastrados (${adminCache.products.length})</h3>
-
-    ${adminCache.products.map(p => {
-    const category = adminCache.categories.find(c => c.id === p.category_id);
-    const stock = adminCache.inventory
-      .filter(i => i.product_id === p.id)
-      .reduce((sum, i) => sum + Number(i.quantity || 0), 0);
-
-    return `
-        <div class="od" style="align-items:flex-start">
-          <div style="min-width:0;flex:1">
-            <b>${esc(p.name)}</b>
-            <small>${esc(p.gender || 'Sem gênero')} · ${esc(category?.name || 'Sem categoria')} · ${esc(p.active ? 'Ativo' : 'Inativo')}</small>
-            <small>${Rm(p.price)} · Estoque: ${stock} unidade(s)</small>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="chip" data-admin-edit-product="${p.id}">Editar</button>
-            <button type="button" class="chip" data-admin-delete-product="${p.id}">Excluir</button>
-          </div>
-        </div>
-      `;
-  }).join('') || '<p class="em">Nenhum produto cadastrado no banco de dados.</p>'}
-  `;
-}
-
-function renderAdminCategories() {
-  return `
-    <div class="od" style="display:block">
-      <h3>Nova categoria</h3>
-      <div class="g2">
-        ${fi('admin-category-name', 'Nome da categoria', '')}
-        ${fi('admin-category-slug', 'Slug (ex.: camisetas)', '')}
-        ${fi('admin-category-image', 'Imagem (chave ou caminho)', '')}
-      </div>
-      <label style="display:flex;align-items:center;gap:8px;margin:14px 0">
-        <input type="checkbox" id="admin-category-active" checked>
-        Categoria ativa
-      </label>
-      <button type="button" class="btn red" data-admin-save-category>Cadastrar categoria</button>
-    </div>
-
-    <h3 style="margin-top:28px">Categorias cadastradas</h3>
-
-    ${adminCache.categories.map(c => `
-      <div class="od">
-        <div>
-          <b>${esc(c.name)}</b>
-          <small>${esc(c.slug || '')} · ${c.active ? 'Ativa' : 'Inativa'}</small>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="chip" data-admin-toggle-category="${c.id}" data-active="${c.active ? 'true' : 'false'}">${c.active ? 'Desativar' : 'Ativar'}</button>
-          <button type="button" class="chip" data-admin-delete-category="${c.id}">Excluir</button>
-        </div>
-      </div>
-    `).join('') || '<p class="em">Nenhuma categoria cadastrada.</p>'}
-  `;
-}
-
-function renderAdminInventory() {
-  return `
-    <p class="sm">Informe a quantidade disponível de cada tamanho. Ao salvar, o estoque será atualizado no banco.</p>
-
-    ${adminCache.products.map(p => {
-    const sizes = p.sizes || [];
-
-    return `
-        <div class="od" style="display:block">
-          <b>${esc(p.name)}</b>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
-            ${sizes.map(size => {
-      const item = adminCache.inventory.find(i => i.product_id === p.id && i.size === size);
-      return `
-                <label class="fl" style="min-width:75px">
-                  ${esc(size)}
-                  <input
-                    class="in"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value="${Number(item?.quantity || 0)}"
-                    data-stock-size="${esc(size)}"
-                    data-stock-product="${p.id}"
-                    style="width:80px"
-                  >
-                </label>
-              `;
-    }).join('') || '<span class="sm">Cadastre tamanhos no produto para controlar o estoque.</span>'}
-          </div>
-          ${sizes.length ? `<button type="button" class="btn red" data-admin-save-stock="${p.id}">Salvar estoque</button>` : ''}
-        </div>
-      `;
-  }).join('') || '<p class="em">Cadastre produtos antes de gerenciar o estoque.</p>'}
-  `;
-}
-
-function renderAdminOrders() {
-  return adminCache.orders.map(order => {
-    const items = adminCache.orderItems.filter(i => i.order_id === order.id);
-    const customer = adminCache.profiles.find(p => p.id === order.user_id);
-
-    return `
-      <div class="od" style="display:block">
-        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div>
-            <b>Pedido #${esc(String(order.id).slice(0, 8))}</b>
-            <small>${adminDate(order.created_at)}</small>
-            <small>Cliente: ${esc(customer?.full_name || 'Cliente')}</small>
-          </div>
-          <b>${Rm(order.total)}</b>
-        </div>
-
-        <ul style="margin:12px 0;padding-left:20px">
-          ${items.map(item => `
-            <li>${esc(item.product_name)} · ${Number(item.quantity || 0)} un. · ${Rm(item.unit_price)}</li>
-          `).join('') || '<li>Itens não encontrados</li>'}
-        </ul>
-
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <label class="fl">
-            Status
-            <select class="in" id="admin-order-status-${order.id}">
-              ${adminStatusOptions(order.status || 'pendente')}
-            </select>
-          </label>
-          <button type="button" class="btn red" data-admin-update-order="${order.id}">Atualizar pedido</button>
-        </div>
-      </div>
-    `;
-  }).join('') || '<p class="em">Ainda não existem pedidos cadastrados no Supabase.</p>';
-}
-
-function renderAdminCustomers() {
-  return `
-    <h3>Clientes cadastrados (${adminCache.profiles.filter(p => p.role !== 'admin').length})</h3>
-
-    ${adminCache.profiles.filter(p => p.role !== 'admin').map(p => `
-      <div class="od">
-        <div>
-          <b>${esc(p.full_name || 'Nome não informado')}</b>
-          <small>${esc(p.phone || 'Telefone não informado')}</small>
-          <small>${adminDate(p.created_at)}</small>
-        </div>
-        <span class="sm">${esc(p.role || 'customer')}</span>
-      </div>
-    `).join('') || '<p class="em">Nenhum cliente cadastrado.</p>'}
-  `;
-}
-
-async function adminSaveProduct() {
-  if (!sbClient || sbProfile?.role !== 'admin') return;
-
-  const name = $('#admin-product-name')?.value.trim();
-  const price = Number($('#admin-product-price')?.value);
-  const gender = $('#admin-product-gender')?.value.trim();
-  const origin = $('#admin-product-origin')?.value.trim();
-  const imageKey = $('#admin-product-image')?.value.trim();
-  const description = $('#admin-product-description')?.value.trim();
-  const categoryId = $('#admin-product-category')?.value || null;
-  const sizes = ($('#admin-product-sizes')?.value || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-  const active = $('#admin-product-active')?.checked ?? true;
-
-  if (!name) {
-    adminNotice('Informe o nome do produto.', true);
-    return;
-  }
-
-  if (!Number.isFinite(price) || price < 0) {
-    adminNotice('Informe um preço válido.', true);
-    return;
-  }
-
-  if (!sizes.length) {
-    adminNotice('Informe pelo menos um tamanho.', true);
-    return;
-  }
-
-  const payload = {
-    name,
-    price,
-    gender: gender || null,
-    origin: origin || null,
-    image_key: imageKey || null,
-    description: description || null,
-    category_id: categoryId,
-    sizes,
-    active,
-    updated_at: new Date().toISOString()
-  };
-
-  adminNotice('Salvando produto...');
-
-  let result;
-
-  if (adminEditingProduct) {
-    result = await sbClient
-      .from('products')
-      .update(payload)
-      .eq('id', adminEditingProduct);
-  } else {
-    result = await sbClient
-      .from('products')
-      .insert(payload);
-  }
-
-  if (result.error) {
-    console.error(result.error);
-    adminNotice('Erro ao salvar produto: ' + result.error.message, true);
-    return;
-  }
-
-  adminEditingProduct = null;
-  await loadAdminPanel();
-  adminNotice('Produto salvo com sucesso!');
-}
-
-async function adminDeleteProduct(id) {
-  if (!confirm('Tem certeza de que deseja excluir este produto?')) return;
-
-  const { error } = await sbClient
-    .from('products')
-    .delete()
-    .eq('id', id);
-
-  if (error) {
-    adminNotice('Não foi possível excluir: ' + error.message, true);
-    return;
-  }
-
-  adminEditingProduct = null;
-  await loadAdminPanel();
-  adminNotice('Produto excluído com sucesso.');
-}
-
-async function adminSaveCategory() {
-  const name = $('#admin-category-name')?.value.trim();
-  const slug = $('#admin-category-slug')?.value.trim();
-  const imageKey = $('#admin-category-image')?.value.trim();
-  const active = $('#admin-category-active')?.checked ?? true;
-
-  if (!name || !slug) {
-    adminNotice('Informe o nome e o slug da categoria.', true);
-    return;
-  }
-
-  const { error } = await sbClient
-    .from('categories')
-    .insert({
-      name,
-      slug,
-      image_key: imageKey || null,
-      active
-    });
-
-  if (error) {
-    adminNotice('Erro ao cadastrar categoria: ' + error.message, true);
-    return;
-  }
-
-  await loadAdminPanel();
-  adminNotice('Categoria cadastrada com sucesso!');
-}
-
-async function adminToggleCategory(id, active) {
-  const { error } = await sbClient
-    .from('categories')
-    .update({ active: !active })
-    .eq('id', id);
-
-  if (error) {
-    adminNotice('Erro ao atualizar categoria: ' + error.message, true);
-    return;
-  }
-
-  await loadAdminPanel();
-  adminNotice('Categoria atualizada.');
-}
-
-async function adminDeleteCategory(id) {
-  if (!confirm('Deseja excluir esta categoria? Produtos vinculados podem impedir a exclusão.')) return;
-
-  const { error } = await sbClient
-    .from('categories')
-    .delete()
-    .eq('id', id);
-
-  if (error) {
-    adminNotice('Não foi possível excluir a categoria: ' + error.message, true);
-    return;
-  }
-
-  await loadAdminPanel();
-  adminNotice('Categoria excluída.');
-}
-
-async function adminSaveStock(productId) {
-  const inputs = $$(`[data-stock-product="${CSS.escape(productId)}"]`);
-
-  const rows = inputs.map(input => ({
-    product_id: productId,
-    size: input.dataset.stockSize,
-    quantity: Math.max(0, parseInt(input.value, 10) || 0),
-    updated_at: new Date().toISOString()
-  }));
-
-  if (!rows.length) {
-    adminNotice('Este produto não possui tamanhos cadastrados.', true);
-    return;
-  }
-
-  const { error } = await sbClient
-    .from('inventory')
-    .upsert(rows, { onConflict: 'product_id,size' });
-
-  if (error) {
-    adminNotice('Erro ao salvar estoque: ' + error.message, true);
-    return;
-  }
-
-  await loadAdminPanel();
-  adminNotice('Estoque atualizado com sucesso!');
-}
-
-async function adminUpdateOrder(orderId) {
-  const statusElement = $('#admin-order-status-' + CSS.escape(orderId));
-  const status = statusElement?.value;
-
-  if (!status) {
-    adminNotice('Selecione um status válido.', true);
-    return;
-  }
-
-  const { error } = await sbClient
-    .from('orders')
-    .update({ status })
-    .eq('id', orderId);
-
-  if (error) {
-    adminNotice('Erro ao atualizar pedido: ' + error.message, true);
-    return;
-  }
-
-  await loadAdminPanel();
-  adminNotice('Status do pedido atualizado!');
-}
-
-/* ==========================================
    PERFIL E CONTA
 ========================================== */
 
@@ -1239,13 +630,16 @@ function racc() {
   ];
 
   const u = currentProfile();
-  const isAdmin = sbProfile?.role === 'admin';
+  /* painel: vendedor e admin (a permissão de verdade é conferida no banco) */
+  const isAdmin = ['admin', 'vendedor'].includes(sbProfile?.role) && sbProfile?.ativo !== false;
 
   if (isAdmin) {
     TL.push(['admin', 'Painel', '<path d="M5 20V10M12 20V4M19 20v-7"/>']);
   }
 
-  if (tab === 'admin' && !isAdmin) tab = 'pedidos';
+  /* só tira do painel depois de saber o perfil (ao abrir o site direto em #admin o perfil ainda está carregando) */
+  const perfilCarregando = tab === 'admin' && (!authReady || (sbUser && !sbProfile));
+  if (tab === 'admin' && !isAdmin && !perfilCarregando) tab = 'pedidos';
 
   $('#pf').innerHTML = '<div class="phd">' + (
     u
@@ -1256,6 +650,9 @@ function racc() {
   $('#tabs').innerHTML = TL.map(([k, n, d]) =>
     `<button class="tile2${tab === k ? ' on' : ''}" data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${n}</span></button>`
   ).join('');
+
+  /* painel já aberto (ex.: a sessão foi renovada): não recarrega para não perder o que está sendo editado */
+  if (tab === 'admin' && isAdmin && window.BrandsPainel && window.BrandsPainel.montado($('#ac'), sbUser.id)) return;
 
   let h = '';
 
@@ -1285,8 +682,8 @@ function racc() {
     h = `<div class="od"><label for="th">Tema do site</label><select id="th" class="in" style="max-width:200px"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></div><div class="od"><label><input type="checkbox" id="nt" ${cfg.nt ? 'checked' : ''}> Quero receber as novidades da semana pelo WhatsApp</label></div><div class="od"><label><input type="checkbox" id="cm" ${cfg.cm ? 'checked' : ''}> Reduzir animações</label></div><button class="btn ghost" data-wipe>${wipe ? 'Clique de novo para confirmar' : 'Apagar meus dados neste aparelho'}</button>`;
   }
 
-  if (tab === 'admin' && isAdmin) {
-    h = '<p class="sm">Carregando painel administrativo...</p>';
+  if (tab === 'admin' && (isAdmin || perfilCarregando)) {
+    h = '<p class="sm">Carregando o painel...</p>';
   }
 
   $('#ac').innerHTML = h + (
@@ -1298,7 +695,8 @@ function racc() {
   if (tab === 'config') $('#th').value = cfg.theme || 'auto';
 
   if (tab === 'admin' && isAdmin) {
-    loadAdminPanel();
+    if (window.BrandsPainel) window.BrandsPainel.abrir($('#ac'), { sb: sbClient, uid: sbUser.id, papel: sbProfile.role });
+    else $('#ac').innerHTML = '<p class="em">Não foi possível abrir o painel. Atualize a página.</p>';
   }
 }
 
@@ -1436,44 +834,7 @@ document.addEventListener('click', e => {
 
   const D = t.dataset;
 
-  if (D.adminSection) {
-    adminSection = D.adminSection;
-    adminEditingProduct = null;
-    renderAdminPanel();
-  }
-  else if (D.adminRefresh !== undefined) {
-    loadAdminPanel();
-  }
-  else if (D.adminSaveProduct !== undefined) {
-    adminSaveProduct();
-  }
-  else if (D.adminCancelEdit !== undefined) {
-    adminEditingProduct = null;
-    renderAdminPanel();
-  }
-  else if (D.adminEditProduct) {
-    adminEditingProduct = D.adminEditProduct;
-    renderAdminPanel();
-  }
-  else if (D.adminDeleteProduct) {
-    adminDeleteProduct(D.adminDeleteProduct);
-  }
-  else if (D.adminSaveCategory !== undefined) {
-    adminSaveCategory();
-  }
-  else if (D.adminToggleCategory) {
-    adminToggleCategory(D.adminToggleCategory, D.active === 'true');
-  }
-  else if (D.adminDeleteCategory) {
-    adminDeleteCategory(D.adminDeleteCategory);
-  }
-  else if (D.adminSaveStock) {
-    adminSaveStock(D.adminSaveStock);
-  }
-  else if (D.adminUpdateOrder) {
-    adminUpdateOrder(D.adminUpdateOrder);
-  }
-  else if (D.add) {
+  if (D.add) {
     if (semLogin()) return pedirLogin('Entre ou crie sua conta para adicionar peças à sacola.');
     const c = t.closest('.pd').querySelector('.sz.on');
     add(D.add, c ? c.dataset.sz : byId(D.add).s[0]);
@@ -1920,7 +1281,7 @@ async function refreshAuthState(session) {
     try {
       const { data, error } = await sbClient
         .from('profiles')
-        .select('full_name, phone, role')
+        .select('full_name, phone, role, ativo')
         .eq('id', sbUser.id)
         .maybeSingle();
 

@@ -1,0 +1,675 @@
+/* Brands Outlet · Painel da loja (vendedor e admin)
+   Vendedor: produtos, preços, estoque, fotos, coleções e categorias.
+   Admin: tudo isso + vídeos do início, WhatsApp, faixa do topo, horários e equipe.
+   Quem decide o que cada um pode fazer é o banco (regras do Supabase); aqui só escondemos o que não é da pessoa. */
+(function () {
+  'use strict';
+
+  var S = { sb: null, uid: null, papel: '', root: null, sec: 'resumo', d: null, edit: null, q: '', st: 'ativos', equipe: null, qe: '', confirma: null };
+
+  var SECOES = [
+    ['resumo', 'Resumo'], ['produtos', 'Produtos'], ['colecoes', 'Coleções'], ['categorias', 'Categorias']
+  ];
+  var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['equipe', 'Equipe']];
+  var PAPEIS = { customer: 'Cliente', vendedor: 'Vendedor', entregador: 'Entregador', admin: 'Administrador' };
+  var DIAS = [[1, 'Segunda'], [2, 'Terça'], [3, 'Quarta'], [4, 'Quinta'], [5, 'Sexta'], [6, 'Sábado'], [0, 'Domingo']];
+  var FOCOS = [['50% 15%', 'Topo'], ['50% 50%', 'Centro'], ['50% 85%', 'Base']];
+  var IMG_OK = ['image/jpeg', 'image/png', 'image/webp'], VID_OK = ['video/mp4', 'video/webm'];
+
+  var admin = function () { return S.papel === 'admin'; };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var brl = function (n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+  var num = function (v) { var t = String(v == null ? '' : v).trim().replace(/\s/g, ''); if (!t) return null; if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.'); var n = Number(t); return isFinite(n) ? n : NaN; };
+  var slugify = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); };
+  var $ = function (s) { return S.root ? S.root.querySelector(s) : null; };
+  var erroTxt = function (e) { return (e && (e.message || e.error_description)) || 'erro desconhecido'; };
+
+  /* ---------- carregar ---------- */
+  function abrir(el, o) {
+    S.root = el; S.sb = o.sb; S.uid = o.uid; S.papel = o.papel;
+    if (!admin() && SECOES_ADMIN.some(function (s) { return s[0] === S.sec; })) S.sec = 'resumo';
+    S.edit = null; S.equipe = null;
+    if (!el.dataset.pnLigado) { ligar(el); el.dataset.pnLigado = '1'; }
+    el.innerHTML = '<p class="sm">Carregando o painel...</p>';
+    return carregar();
+  }
+
+  function montado(el, uid) { return !!(el && el.querySelector('.pnl') && S.root === el && S.uid === uid); }
+
+  async function carregar() {
+    var sb = S.sb;
+    var q = [
+      sb.from('products').select('*').order('sort').order('created_at', { ascending: false }),
+      sb.from('categories').select('*').order('name'),
+      sb.from('inventory').select('product_id, size, quantity'),
+      sb.from('collections').select('*').order('sort').order('name'),
+      sb.from('looks').select('*').order('sort'),
+      sb.from('look_items').select('*').order('sort'),
+      sb.from('site_config').select('*').eq('id', 1).maybeSingle()
+    ];
+    try {
+      var r = await Promise.all(q);
+      var falha = r.find(function (x) { return x.error; });
+      if (falha) throw falha.error;
+      S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {} };
+      render();
+    } catch (e) {
+      console.error('Painel:', e);
+      S.root.innerHTML = '<div class="pnl"><p class="em">Não foi possível carregar o painel (' + esc(erroTxt(e)) + '). Confira se as migrações 001, 002 e 003 foram rodadas no Supabase.</p><button type="button" class="btn ghost" data-pn="recarregar">Tentar de novo</button></div>';
+    }
+  }
+
+  /* ---------- casca ---------- */
+  function render() {
+    var secs = SECOES.concat(admin() ? SECOES_ADMIN : []);
+    S.root.innerHTML =
+      '<div class="pnl">' +
+      '<header class="pn-top"><div><h2>Painel da loja</h2><p class="sm">' + (admin() ? 'Administrador: acesso completo' : 'Vendedor: produtos, preços, estoque e coleções') + '</p></div>' +
+      '<button type="button" class="chip" data-pn="recarregar">Atualizar dados</button></header>' +
+      '<nav class="pn-nav" aria-label="Seções do painel">' + secs.map(function (s) {
+        return '<button type="button" class="chip' + (S.sec === s[0] ? ' on' : '') + '" data-pn-sec="' + s[0] + '"' + (S.sec === s[0] ? ' aria-current="page"' : '') + '>' + s[1] + '</button>';
+      }).join('') + '</nav>' +
+      '<p class="pn-msg" id="pn-msg" role="status" aria-live="polite"></p>' +
+      '<div class="pn-corpo">' + corpo() + '</div></div>';
+  }
+
+  function corpo() {
+    if (S.edit && S.edit.tipo === 'produto') return formProduto();
+    if (S.edit && S.edit.tipo === 'colecao') return formColecao();
+    switch (S.sec) {
+      case 'produtos': return listaProdutos();
+      case 'colecoes': return listaColecoes();
+      case 'categorias': return categorias();
+      case 'inicio': return admin() ? inicio() : '';
+      case 'loja': return admin() ? loja() : '';
+      case 'equipe': return admin() ? equipe() : '';
+      default: return resumo();
+    }
+  }
+
+  function aviso(t, erro) {
+    var m = $('#pn-msg');
+    if (!m) return;
+    m.textContent = t || '';
+    m.classList.toggle('erro', !!erro);
+    m.classList.toggle('ok', !!t && !erro);
+    if (t) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  /* ---------- auxiliares de dados ---------- */
+  var estoqueDe = function (id) { var o = {}; S.d.est.forEach(function (e) { if (e.product_id === id) o[e.size] = e.quantity; }); return o; };
+  var totalEst = function (id) { var t = null; S.d.est.forEach(function (e) { if (e.product_id === id) t = (t || 0) + Number(e.quantity || 0); }); return t; };
+  var catNome = function (id) { var c = S.d.cat.find(function (x) { return x.id === id; }); return c ? c.name : ''; };
+  var foto = function (u) { return !u ? '' : /[\/.]/.test(u) ? u : 'assets/' + u + '.jpg'; };
+  var prodPorId = function (id) { return S.d.prod.find(function (p) { return p.id === id; }); };
+
+  /* ---------- envio de fotos e vídeos ---------- */
+  async function enviar(file, pasta, tipo) {
+    var img = IMG_OK.indexOf(file.type) >= 0, vid = VID_OK.indexOf(file.type) >= 0;
+    if (tipo === 'video' && !vid) throw new Error('Esse campo é de vídeo: envie um arquivo MP4.');
+    if (tipo !== 'video' && !img) throw new Error('Esse campo é de foto: envie JPG, PNG ou WEBP.');
+    if (img && file.size > 8 * 1024 * 1024) throw new Error('Foto muito grande (máximo 8 MB).');
+    if (vid && file.size > 50 * 1024 * 1024) throw new Error('Vídeo muito grande (máximo 50 MB).');
+    var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm' }[file.type];
+    var caminho = pasta + '/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    var r = await S.sb.storage.from('midia').upload(caminho, file, { contentType: file.type, upsert: false, cacheControl: '31536000' });
+    if (r.error) throw r.error;
+    return S.sb.storage.from('midia').getPublicUrl(caminho).data.publicUrl;
+  }
+
+  function campoMidia(chave, valor, rotulo, pasta, tipo, opcional) {
+    var v = tipo === 'video';
+    var prev = valor ? (v ? '<video src="' + esc(valor) + '" muted playsinline preload="metadata"></video>' : '<img src="' + esc(foto(valor)) + '" alt="">') : '<span>' + (v ? 'Sem vídeo' : 'Sem foto') + '</span>';
+    return '<div class="pn-midia" data-midia="' + chave + '"><div class="pn-prev' + (v ? ' vid' : '') + '">' + prev + '</div><div class="pn-midia-txt">' +
+      '<b>' + rotulo + '</b>' +
+      '<label class="btn ghost pn-up">' + (valor ? 'Trocar' : 'Enviar') + ' ' + (v ? 'vídeo' : 'foto') +
+      '<input type="file" accept="' + (v ? VID_OK : IMG_OK).join(',') + '" data-pn-up="' + chave + '" data-pasta="' + pasta + '" data-tipo="' + (v ? 'video' : 'foto') + '"></label>' +
+      (valor && opcional ? '<button type="button" class="pn-link" data-pn-tira="' + chave + '">Remover</button>' : '') +
+      '<small>' + (v ? 'MP4 até 50 MB' : 'JPG, PNG ou WEBP até 8 MB') + '</small></div></div>';
+  }
+
+  /* lê e grava valores no objeto em edição (data-k="campo" ou "looks.0.gender") */
+  function setK(obj, k, v) {
+    var p = k.split('.'), o = obj;
+    for (var i = 0; i < p.length - 1; i++) o = o[p[i]];
+    o[p[p.length - 1]] = v;
+  }
+  function getK(obj, k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, obj); }
+
+  /* ---------- RESUMO ---------- */
+  function resumo() {
+    var ativos = S.d.prod.filter(function (p) { return p.active; });
+    var semEst = ativos.filter(function (p) { var t = totalEst(p.id); return t !== null && t <= 0; });
+    var baixo = ativos.filter(function (p) { var t = totalEst(p.id); return t !== null && t > 0 && t <= 2; });
+    var semFoto = ativos.filter(function (p) { return !p.photo_url && !p.image_key; });
+    var cols = S.d.col.filter(function (c) { return c.published; });
+    var card = function (n, t, sec) { return '<button type="button" class="pn-stat" data-pn-sec="' + sec + '"><b>' + n + '</b><span>' + t + '</span></button>'; };
+    var lista = function (tit, arr, dica) {
+      if (!arr.length) return '';
+      return '<section class="pn-bloco"><h3>' + tit + '</h3><p class="sm">' + dica + '</p>' + arr.slice(0, 8).map(function (p) {
+        return '<button type="button" class="pn-linha" data-pn-edita="' + p.id + '"><span>' + esc(p.name) + '<small>' + esc(p.ref || '') + '</small></span><em>Editar</em></button>';
+      }).join('') + '</section>';
+    };
+    return '<div class="pn-stats">' +
+      card(ativos.length, 'peças à venda', 'produtos') +
+      card(S.d.prod.length - ativos.length, 'peças escondidas', 'produtos') +
+      card(cols.length, 'coleções no site', 'colecoes') +
+      card(S.d.cat.filter(function (c) { return c.active; }).length, 'categorias', 'categorias') +
+      '</div>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="novo-produto">Cadastrar produto</button><button type="button" class="btn ghost" data-pn="nova-colecao">Nova coleção</button></div>' +
+      lista('Esgotados', semEst, 'Peças ativas com estoque zerado. Elas não aparecem no site até ter estoque.') +
+      lista('Estoque baixo', baixo, 'Peças com 1 ou 2 unidades no total.') +
+      lista('Sem foto', semFoto, 'Peças ativas sem foto cadastrada.');
+  }
+
+  /* ---------- PRODUTOS ---------- */
+  function listaProdutos() {
+    var q = S.q.trim().toLowerCase();
+    var l = S.d.prod.filter(function (p) {
+      if (S.st === 'ativos' && !p.active) return false;
+      if (S.st === 'escondidos' && p.active) return false;
+      return !q || (p.name + ' ' + (p.ref || '') + ' ' + catNome(p.category_id)).toLowerCase().indexOf(q) >= 0;
+    });
+    return '<div class="pn-barra"><input class="in" type="search" placeholder="Buscar por nome, código ou categoria" value="' + esc(S.q) + '" data-pn-busca="q" aria-label="Buscar produtos">' +
+      '<select class="in" data-pn-filtro aria-label="Mostrar">' + [['ativos', 'À venda'], ['escondidos', 'Escondidos'], ['todos', 'Todos']].map(function (o) { return '<option value="' + o[0] + '"' + (S.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="btn red" data-pn="novo-produto">Cadastrar produto</button></div>' +
+      '<p class="sm">' + l.length + (l.length === 1 ? ' produto' : ' produtos') + '</p>' +
+      '<div class="pn-lista">' + (l.map(function (p) {
+        var t = totalEst(p.id);
+        return '<button type="button" class="pn-prod" data-pn-edita="' + p.id + '">' +
+          '<span class="pn-th">' + (foto(p.photo_url || p.image_key) ? '<img src="' + esc(foto(p.photo_url || p.image_key)) + '" alt="" loading="lazy">' : '') + '</span>' +
+          '<span class="pn-pi"><b>' + esc(p.name) + '</b><small>' + esc([p.ref, catNome(p.category_id), p.gender].filter(Boolean).join(' · ')) + '</small></span>' +
+          '<span class="pn-pp">' + (p.compare_price ? '<s>' + brl(p.compare_price) + '</s>' : '') + brl(p.price) + '</span>' +
+          '<span class="pn-tag' + (!p.active ? ' off' : t === 0 ? ' warn' : '') + '">' + (!p.active ? 'Escondido' : t === null ? 'Estoque livre' : t === 0 ? 'Esgotado' : t + ' un.') + '</span></button>';
+      }).join('') || '<p class="em">Nenhum produto encontrado.</p>') + '</div>';
+  }
+
+  function editarProduto(id) {
+    var p = id ? prodPorId(id) : null;
+    var est = p ? estoqueDe(p.id) : {};
+    var e = {};
+    Object.keys(est).forEach(function (k) { e[k] = String(est[k]); });
+    S.edit = {
+      tipo: 'produto', obj: p ? {
+        id: p.id, ref: p.ref || '', name: p.name || '', price: p.price != null ? Number(p.price).toFixed(2).replace('.', ',') : '',
+        compare_price: p.compare_price ? Number(p.compare_price).toFixed(2).replace('.', ',') : '', gender: p.gender || 'Unissex',
+        category_id: p.category_id || '', origin: p.origin || '', sizes: (p.sizes || []).join(', '), estoque: e,
+        description: p.description || '', photo_url: p.photo_url || p.image_key || '', video_url: p.video_url || '',
+        featured: !!p.featured, active: !!p.active, sort: p.sort || 0
+      } : { id: null, ref: '', name: '', price: '', compare_price: '', gender: 'Unissex', category_id: '', origin: '', sizes: 'P, M, G, GG', estoque: {}, description: '', photo_url: '', video_url: '', featured: false, active: true, sort: 0 }
+    };
+    S.confirma = null;
+    render();
+    window.scrollTo({ top: S.root.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' });
+  }
+
+  var tamanhos = function (txt) { var vistos = {}; return String(txt || '').split(/[,;/\s]+/).map(function (t) { return t.trim().toUpperCase(); }).filter(function (t) { if (!t || vistos[t]) return false; vistos[t] = 1; return true; }); };
+
+  function gradeEstoque(o) {
+    var ts = tamanhos(o.sizes);
+    if (!ts.length) return '<p class="sm">Informe os tamanhos para controlar o estoque.</p>';
+    return '<div class="pn-est">' + ts.map(function (t) {
+      return '<label><span>' + esc(t) + '</span><input class="in" type="number" min="0" max="100000" inputmode="numeric" placeholder="—" value="' + esc(o.estoque[t] != null ? o.estoque[t] : '') + '" data-pn-est="' + esc(t) + '" aria-label="Estoque do tamanho ' + esc(t) + '"></label>';
+    }).join('') + '</div><p class="sm">Deixe em branco para não controlar o estoque daquele tamanho. Com 0, o tamanho some do site.</p>';
+  }
+
+  function formProduto() {
+    var o = S.edit.obj, novo = !o.id;
+    var cats = '<option value="">Sem categoria</option>' + S.d.cat.map(function (c) { return '<option value="' + c.id + '"' + (o.category_id === c.id ? ' selected' : '') + '>' + esc(c.name) + (c.active ? '' : ' (desativada)') + '</option>'; }).join('');
+    var sel = function (k, ops) { return '<select class="in" data-k="' + k + '">' + ops.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (o[k] === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; };
+    var inp = function (k, rot, extra) { return '<label class="fl">' + rot + '<input class="in" data-k="' + k + '" value="' + esc(o[k]) + '"' + (extra || '') + '></label>'; };
+    return '<div class="pn-form">' +
+      '<div class="pn-form-top"><button type="button" class="pn-link" data-pn="voltar">‹ Voltar para a lista</button><h3>' + (novo ? 'Cadastrar produto' : 'Editar produto') + '</h3></div>' +
+      '<div class="pn-cols"><div>' + campoMidia('photo_url', o.photo_url, 'Foto principal', 'produtos', 'foto') +
+      campoMidia('video_url', o.video_url, 'Vídeo (opcional)', 'produtos', 'video', true) + '</div><div>' +
+      '<div class="g2">' + inp('name', 'Nome da peça', ' maxlength="120" required') + inp('ref', 'Código (etiqueta)', ' maxlength="30" placeholder="Em branco: gera sozinho"') +
+      inp('price', 'Preço (R$)', ' inputmode="decimal" placeholder="129,90"') + inp('compare_price', 'Preço "de" (opcional)', ' inputmode="decimal" placeholder="199,90"') +
+      '<label class="fl">Gênero' + sel('gender', [['Masculino', 'Masculino'], ['Feminino', 'Feminino'], ['Unissex', 'Unissex']]) + '</label>' +
+      '<label class="fl">Categoria<select class="in" data-k="category_id">' + cats + '</select></label>' +
+      '<label class="fl">Origem' + sel('origin', [['', 'Não informar'], ['Nacional', 'Nacional'], ['Importado', 'Importado']]) + '</label>' +
+      inp('sizes', 'Tamanhos (separe por vírgula)', ' placeholder="P, M, G, GG" data-pn-tams') + '</div>' +
+      '<h4>Estoque por tamanho</h4><div id="pn-estoque">' + gradeEstoque(o) + '</div>' +
+      '<label class="fl">Descrição (opcional)<textarea class="in" rows="3" maxlength="1200" data-k="description">' + esc(o.description) + '</textarea></label>' +
+      '<div class="pn-checks"><label><input type="checkbox" data-k="active"' + (o.active ? ' checked' : '') + '> À venda no site</label>' +
+      '<label><input type="checkbox" data-k="featured"' + (o.featured ? ' checked' : '') + '> Destaque</label></div>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-produto">' + (novo ? 'Cadastrar produto' : 'Salvar alterações') + '</button>' +
+      '<button type="button" class="btn ghost" data-pn="voltar">Cancelar</button>' +
+      (novo ? '' : '<button type="button" class="pn-link perigo" data-pn="excluir-produto">' + (S.confirma === 'produto' ? 'Clique de novo para excluir' : 'Excluir produto') + '</button>') +
+      '</div></div></div></div>';
+  }
+
+  async function salvarProduto(btn) {
+    var o = S.edit.obj;
+    var preco = num(o.price), de = num(o.compare_price);
+    if (!o.name.trim()) return aviso('Informe o nome da peça.', true);
+    if (preco === null || isNaN(preco) || preco < 0) return aviso('Informe um preço válido (ex.: 129,90).', true);
+    if (isNaN(de)) return aviso('O preço "de" está inválido.', true);
+    var ts = tamanhos(o.sizes), est = {};
+    for (var i = 0; i < ts.length; i++) {
+      var v = o.estoque[ts[i]];
+      if (v === '' || v == null) continue;
+      var n = Number(v);
+      if (!Number.isInteger(n) || n < 0) return aviso('Estoque inválido no tamanho ' + ts[i] + '.', true);
+      est[ts[i]] = n;
+    }
+    var p = {
+      id: o.id, ref: o.ref, name: o.name.trim(), price: preco, compare_price: de, gender: o.gender, category_id: o.category_id || null,
+      origin: o.origin, sizes: ts, estoque: est, description: o.description, photo_url: o.photo_url, video_url: o.video_url,
+      featured: o.featured, active: o.active, sort: o.sort
+    };
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.rpc('brands_salvar_produto', { p: p });
+    btn.disabled = false;
+    if (r.error) return aviso('Não foi possível salvar: ' + erroTxt(r.error), true);
+    S.edit = null; S.sec = 'produtos';
+    await carregar();
+    aviso('Produto salvo. Ele aparece no site quando a página for atualizada.');
+  }
+
+  async function excluirProduto() {
+    if (S.confirma !== 'produto') { S.confirma = 'produto'; return render(); }
+    var r = await S.sb.from('products').delete().eq('id', S.edit.obj.id);
+    if (r.error) {
+      S.confirma = null; render();
+      return aviso('Esse produto já aparece em pedidos e não pode ser apagado. Desmarque "À venda no site" para escondê-lo.', true);
+    }
+    S.edit = null; S.confirma = null;
+    await carregar();
+    aviso('Produto excluído.');
+  }
+
+  /* ---------- COLEÇÕES ---------- */
+  function listaColecoes() {
+    return '<div class="pn-barra"><p class="sm">As coleções aparecem em "Explorar" na página inicial, na ordem abaixo.</p><button type="button" class="btn red" data-pn="nova-colecao">Nova coleção</button></div>' +
+      '<div class="pn-cols-grid">' + (S.d.col.map(function (c) {
+        var nl = S.d.looks.filter(function (l) { return l.collection_id === c.id; }).length;
+        return '<button type="button" class="pn-col" data-pn-col="' + c.id + '"><span class="pn-col-img">' + (c.cover_url ? '<img src="' + esc(foto(c.cover_url)) + '" alt="" loading="lazy" style="object-position:' + esc(c.focus || '50% 50%') + '">' : '') + '</span>' +
+          '<span class="pn-col-t"><b>' + esc(c.name) + '</b><small>' + nl + (nl === 1 ? ' look' : ' looks') + ' · ' + (c.published ? 'No site' : 'Escondida') + '</small></span></button>';
+      }).join('') || '<p class="em">Nenhuma coleção ainda.</p>') + '</div>';
+  }
+
+  function editarColecao(id) {
+    var c = id ? S.d.col.find(function (x) { return x.id === id; }) : null;
+    var looks = c ? S.d.looks.filter(function (l) { return l.collection_id === c.id; }).sort(function (a, b) { return a.sort - b.sort; }).map(function (l) {
+      return { photo_url: l.photo_url, gender: l.gender || '', products: S.d.li.filter(function (x) { return x.look_id === l.id; }).sort(function (a, b) { return a.sort - b.sort; }).map(function (x) { return x.product_id; }) };
+    }) : [];
+    S.edit = {
+      tipo: 'colecao', slugManual: !!c, obj: c ? {
+        id: c.id, name: c.name, slug: c.slug, tagline: c.tagline || '', description: c.description || '', cover_url: c.cover_url || '',
+        video_url: c.video_url || '', video_mobile_url: c.video_mobile_url || '', poster_url: c.poster_url || '', extra_images: c.extra_images || [],
+        focus: c.focus || '50% 50%', sort: c.sort || 0, published: !!c.published, featured: !!c.featured, looks: looks
+      } : { id: null, name: '', slug: '', tagline: '', description: '', cover_url: '', video_url: '', video_mobile_url: '', poster_url: '', extra_images: [], focus: '50% 50%', sort: S.d.col.length + 1, published: true, featured: false, looks: [] }
+    };
+    S.confirma = null;
+    render();
+    window.scrollTo({ top: S.root.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' });
+  }
+
+  function formColecao() {
+    var o = S.edit.obj, novo = !o.id;
+    var opcoes = S.d.prod.filter(function (p) { return p.active; }).map(function (p) { return '<option value="' + esc((p.ref || '') + ' · ' + p.name) + '"></option>'; }).join('');
+    var looks = o.looks.map(function (l, i) {
+      var pecas = l.products.map(function (id, j) {
+        var p = prodPorId(id);
+        return p ? '<span class="pn-chip">' + esc(p.ref || '') + ' · ' + esc(p.name) + '<button type="button" aria-label="Tirar ' + esc(p.name) + ' do look" data-pn-tirapeca="' + i + '.' + j + '">×</button></span>' : '';
+      }).join('');
+      return '<div class="pn-look"><div class="pn-look-top"><b>Look ' + (i + 1) + '</b><span>' +
+        '<button type="button" class="pn-link" data-pn-move="' + i + '.-1"' + (i ? '' : ' disabled') + ' aria-label="Subir look">↑</button>' +
+        '<button type="button" class="pn-link" data-pn-move="' + i + '.1"' + (i < o.looks.length - 1 ? '' : ' disabled') + ' aria-label="Descer look">↓</button>' +
+        '<button type="button" class="pn-link perigo" data-pn-tiralook="' + i + '">Remover look</button></span></div>' +
+        campoMidia('looks.' + i + '.photo_url', l.photo_url, 'Foto do look', 'colecoes', 'foto') +
+        '<label class="fl">Para quem<select class="in" data-k="looks.' + i + '.gender"><option value="">Todos</option><option value="m"' + (l.gender === 'm' ? ' selected' : '') + '>Masculino</option><option value="f"' + (l.gender === 'f' ? ' selected' : '') + '>Feminino</option></select></label>' +
+        '<div class="pn-pecas">' + (pecas || '<small class="sm">Nenhuma peça neste look ainda.</small>') + '</div>' +
+        '<div class="pn-addpeca"><input class="in" list="pn-prods" placeholder="Digite o código ou o nome da peça" data-pn-busca-peca="' + i + '" aria-label="Adicionar peça ao look ' + (i + 1) + '"><button type="button" class="btn ghost" data-pn-addpeca="' + i + '">Adicionar</button></div></div>';
+    }).join('');
+    var inp = function (k, rot, extra) { return '<label class="fl">' + rot + '<input class="in" data-k="' + k + '" value="' + esc(o[k]) + '"' + (extra || '') + '></label>'; };
+    return '<div class="pn-form"><datalist id="pn-prods">' + opcoes + '</datalist>' +
+      '<div class="pn-form-top"><button type="button" class="pn-link" data-pn="voltar">‹ Voltar para as coleções</button><h3>' + (novo ? 'Nova coleção' : 'Editar coleção') + '</h3></div>' +
+      '<div class="pn-cols"><div>' + campoMidia('cover_url', o.cover_url, 'Capa', 'colecoes', 'foto') +
+      '<label class="fl">Parte da capa que aparece<select class="in" data-k="focus">' + FOCOS.map(function (f) { return '<option value="' + f[0] + '"' + (o.focus === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select></label>' +
+      campoMidia('video_url', o.video_url, 'Vídeo da coleção (opcional)', 'colecoes', 'video', true) + '</div><div>' +
+      '<div class="g2">' + inp('name', 'Nome', ' maxlength="80" data-pn-nomecol') + inp('slug', 'Endereço no site', ' maxlength="60" data-pn-slug') +
+      inp('tagline', 'Linha pequena (opcional)', ' maxlength="60" placeholder="Brands Outlet Joinville"') + inp('sort', 'Ordem', ' type="number" min="0" max="999"') + '</div>' +
+      '<p class="sm">Link: <b>#colecao/' + esc(o.slug || '...') + '</b></p>' +
+      '<label class="fl">Descrição<textarea class="in" rows="3" maxlength="600" data-k="description">' + esc(o.description) + '</textarea></label>' +
+      '<div class="pn-checks"><label><input type="checkbox" data-k="published"' + (o.published ? ' checked' : '') + '> Mostrar no site</label>' +
+      '<label><input type="checkbox" data-k="featured"' + (o.featured ? ' checked' : '') + '> Destaque</label></div></div></div>' +
+      '<h4>Looks</h4><p class="sm">Cada look é uma foto com as peças que aparecem nela. As peças precisam estar cadastradas em Produtos.</p>' +
+      '<div class="pn-looks">' + looks + '</div>' +
+      '<button type="button" class="btn ghost" data-pn="novo-look">Adicionar look</button>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-colecao">' + (novo ? 'Criar coleção' : 'Salvar coleção') + '</button>' +
+      '<button type="button" class="btn ghost" data-pn="voltar">Cancelar</button>' +
+      (novo ? '' : '<button type="button" class="pn-link perigo" data-pn="excluir-colecao">' + (S.confirma === 'colecao' ? 'Clique de novo para excluir' : 'Excluir coleção') + '</button>') +
+      '</div></div>';
+  }
+
+  async function salvarColecao(btn) {
+    var o = S.edit.obj;
+    if (o.name.trim().length < 2) return aviso('Informe o nome da coleção.', true);
+    o.slug = slugify(o.slug || o.name);
+    if (!o.slug) return aviso('Informe o endereço da coleção.', true);
+    var vazio = o.looks.findIndex(function (l) { return !l.photo_url || !l.products.length; });
+    if (vazio >= 0) return aviso('O look ' + (vazio + 1) + ' precisa de foto e de pelo menos uma peça.', true);
+    var c = JSON.parse(JSON.stringify(o));
+    c.sort = Number(c.sort) || 0;
+    c.poster_url = c.poster_url || c.cover_url;
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.rpc('brands_salvar_colecao', { c: c });
+    btn.disabled = false;
+    if (r.error) return aviso('Não foi possível salvar: ' + erroTxt(r.error), true);
+    S.edit = null; S.sec = 'colecoes';
+    await carregar();
+    aviso('Coleção salva. Ela aparece no site quando a página for atualizada.');
+  }
+
+  async function excluirColecao() {
+    if (S.confirma !== 'colecao') { S.confirma = 'colecao'; return render(); }
+    var r = await S.sb.from('collections').delete().eq('id', S.edit.obj.id);
+    if (r.error) return aviso('Não foi possível excluir: ' + erroTxt(r.error), true);
+    S.edit = null; S.confirma = null;
+    await carregar();
+    aviso('Coleção excluída. As peças continuam cadastradas em Produtos.');
+  }
+
+  function addPeca(i) {
+    var campo = S.root.querySelector('[data-pn-busca-peca="' + i + '"]');
+    var t = (campo && campo.value || '').trim().toLowerCase();
+    if (!t) return;
+    var ref = t.split(' · ')[0];
+    var p = S.d.prod.find(function (x) { return (x.ref || '').toLowerCase() === ref; }) ||
+      S.d.prod.find(function (x) { return x.name.toLowerCase() === t; }) ||
+      S.d.prod.filter(function (x) { return (x.ref + ' ' + x.name).toLowerCase().indexOf(t) >= 0; })[0];
+    if (!p) return aviso('Peça não encontrada. Cadastre-a primeiro em Produtos.', true);
+    var l = S.edit.obj.looks[i];
+    if (l.products.indexOf(p.id) < 0) l.products.push(p.id);
+    render();
+    var c = S.root.querySelector('[data-pn-busca-peca="' + i + '"]'); if (c) c.focus();
+  }
+
+  /* ---------- CATEGORIAS ---------- */
+  function categorias() {
+    return '<div class="pn-barra"><input class="in" id="pn-novacat" placeholder="Nome da nova categoria (ex.: Jaquetas)" maxlength="40" aria-label="Nova categoria"><button type="button" class="btn red" data-pn="nova-cat">Adicionar</button></div>' +
+      '<div class="pn-lista">' + (S.d.cat.map(function (c) {
+        var n = S.d.prod.filter(function (p) { return p.category_id === c.id; }).length;
+        return '<div class="pn-cat"><input class="in" value="' + esc(c.name) + '" maxlength="40" data-pn-catnome="' + c.id + '" aria-label="Nome da categoria">' +
+          '<small>' + n + (n === 1 ? ' produto' : ' produtos') + '</small>' +
+          '<button type="button" class="chip" data-pn-catsalva="' + c.id + '">Salvar nome</button>' +
+          '<button type="button" class="chip' + (c.active ? '' : ' on') + '" data-pn-catativa="' + c.id + '">' + (c.active ? 'Esconder' : 'Mostrar') + '</button>' +
+          '<button type="button" class="pn-link perigo" data-pn-catexclui="' + c.id + '">' + (S.confirma === 'cat:' + c.id ? 'Confirmar exclusão' : 'Excluir') + '</button></div>';
+      }).join('') || '<p class="em">Nenhuma categoria.</p>') + '</div>';
+  }
+
+  async function catAcao(tipo, id) {
+    var sb = S.sb, r;
+    if (tipo === 'nova') {
+      var nome = ($('#pn-novacat').value || '').trim();
+      if (nome.length < 2) return aviso('Digite o nome da categoria.', true);
+      if (S.d.cat.some(function (c) { return c.name.toLowerCase() === nome.toLowerCase(); })) return aviso('Essa categoria já existe.', true);
+      r = await sb.from('categories').insert({ name: nome, slug: slugify(nome), active: true });
+    } else if (tipo === 'nome') {
+      var v = (S.root.querySelector('[data-pn-catnome="' + id + '"]').value || '').trim();
+      if (v.length < 2) return aviso('Nome muito curto.', true);
+      r = await sb.from('categories').update({ name: v, slug: slugify(v) }).eq('id', id);
+    } else if (tipo === 'ativa') {
+      var c = S.d.cat.find(function (x) { return x.id === id; });
+      r = await sb.from('categories').update({ active: !c.active }).eq('id', id);
+    } else if (tipo === 'exclui') {
+      if (S.confirma !== 'cat:' + id) { S.confirma = 'cat:' + id; return render(); }
+      S.confirma = null;
+      if (S.d.prod.some(function (p) { return p.category_id === id; })) { render(); return aviso('Essa categoria tem produtos. Mude a categoria deles antes, ou use "Esconder".', true); }
+      r = await sb.from('categories').delete().eq('id', id);
+    }
+    if (r && r.error) return aviso('Não foi possível salvar: ' + erroTxt(r.error), true);
+    await carregar();
+    aviso('Categorias atualizadas.');
+  }
+
+  /* ---------- INÍCIO DO SITE (admin) ---------- */
+  function inicio() {
+    var c = S.edit && S.edit.tipo === 'inicio' ? S.edit.obj : null;
+    if (!c) {
+      var conf = S.d.conf, ch = conf.category_heroes || {};
+      var bloco = function (k) { var h = ch[k] || {}; return { video: h.video || '', poster: h.poster || '', foco: h.foco || '50% 50%' }; };
+      S.edit = { tipo: 'inicio', obj: { hero_video_url: conf.hero_video_url || '', hero_video_mobile_url: conf.hero_video_mobile_url || '', hero_poster_url: conf.hero_poster_url || '', cats: { todos: bloco('todos'), masculino: bloco('masculino'), feminino: bloco('feminino') } } };
+      c = S.edit.obj;
+    }
+    var cat = function (k, nome) {
+      return '<div class="pn-bloco"><h4>' + nome + '</h4><div class="pn-cols">' +
+        campoMidia('cats.' + k + '.video', c.cats[k].video, 'Vídeo do topo', 'site', 'video', true) +
+        campoMidia('cats.' + k + '.poster', c.cats[k].poster, 'Foto (aparece enquanto o vídeo carrega)', 'site', 'foto') + '</div></div>';
+    };
+    return '<section class="pn-bloco"><h3>Vídeo da página inicial</h3><p class="sm">É o vídeo de fundo do topo do site, com o nome BRANDS por cima.</p>' +
+      '<div class="pn-cols">' + campoMidia('hero_video_url', c.hero_video_url, 'Vídeo (computador e celular)', 'site', 'video') +
+      campoMidia('hero_poster_url', c.hero_poster_url, 'Foto de espera', 'site', 'foto') + '</div>' +
+      campoMidia('hero_video_mobile_url', c.hero_video_mobile_url, 'Vídeo vertical só para celular (opcional)', 'site', 'video', true) + '</section>' +
+      '<section class="pn-bloco"><h3>Vídeos das páginas de categorias</h3><p class="sm">Aparecem no topo de Todas as peças, Masculino e Feminino.</p>' +
+      cat('todos', 'Todas as peças') + cat('masculino', 'Masculino') + cat('feminino', 'Feminino') + '</section>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-inicio">Salvar início do site</button><button type="button" class="btn ghost" data-pn="desfazer">Desfazer alterações</button></div>';
+  }
+
+  async function salvarInicio(btn) {
+    var o = S.edit.obj;
+    if (!o.hero_video_url) return aviso('O início precisa de um vídeo.', true);
+    var ch = {};
+    Object.keys(o.cats).forEach(function (k) {
+      var antigo = (S.d.conf.category_heroes || {})[k] || {};
+      ch[k] = { video: o.cats[k].video, videoMobile: o.cats[k].video === antigo.video ? (antigo.videoMobile || '') : '', poster: o.cats[k].poster, foco: antigo.foco || o.cats[k].foco };
+    });
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.from('site_config').update({ hero_video_url: o.hero_video_url, hero_video_mobile_url: o.hero_video_mobile_url, hero_poster_url: o.hero_poster_url, category_heroes: ch, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    btn.disabled = false;
+    if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
+    S.edit = null;
+    await carregar();
+    aviso('Início do site salvo. Atualize a página do site para ver.');
+  }
+
+  /* ---------- LOJA E HORÁRIOS (admin) ---------- */
+  function loja() {
+    if (!S.edit || S.edit.tipo !== 'loja') {
+      var conf = S.d.conf, h = {};
+      (conf.hours || []).forEach(function (x) { h[x.dia] = x; });
+      S.edit = {
+        tipo: 'loja', obj: {
+          whatsapp: conf.whatsapp || '', top_strip: conf.top_strip || '',
+          dias: DIAS.map(function (d) { var x = h[d[0]]; return { dia: d[0], aberto: !!(x && !x.fechado), abre: x && x.abre || '09:30', fecha: x && x.fecha || '18:30' }; }),
+          esp: (conf.special_hours || []).map(function (x) { return { data: x.data, fechado: !!x.fechado, abre: x.abre || '09:00', fecha: x.fecha || '18:00' }; })
+        }
+      };
+    }
+    var o = S.edit.obj;
+    return '<section class="pn-bloco"><h3>Contato e faixa do topo</h3><div class="g2">' +
+      '<label class="fl">WhatsApp da loja (só números, com 55 e DDD)<input class="in" data-k="whatsapp" inputmode="numeric" maxlength="13" value="' + esc(o.whatsapp) + '" placeholder="5547991404861"></label>' +
+      '<label class="fl">Faixa do topo (separe as frases com ✦)<input class="in" data-k="top_strip" maxlength="160" value="' + esc(o.top_strip) + '"></label></div></section>' +
+      '<section class="pn-bloco"><h3>Horário de funcionamento</h3><div class="pn-dias">' + o.dias.map(function (d, i) {
+        return '<div class="pn-dia"><label><input type="checkbox" data-k="dias.' + i + '.aberto"' + (d.aberto ? ' checked' : '') + '> ' + DIAS[i][1] + '</label>' +
+          (d.aberto ? '<input class="in" type="time" data-k="dias.' + i + '.abre" value="' + esc(d.abre) + '" aria-label="Abre"><span>às</span><input class="in" type="time" data-k="dias.' + i + '.fecha" value="' + esc(d.fecha) + '" aria-label="Fecha">' : '<em>Fechado</em>') + '</div>';
+      }).join('') + '</div></section>' +
+      '<section class="pn-bloco"><h3>Datas especiais</h3><p class="sm">Feriados, Black Friday, Natal... Valem só no dia marcado. Datas que já passaram somem do site sozinhas.</p>' +
+      '<div class="pn-dias">' + o.esp.map(function (x, i) {
+        return '<div class="pn-dia"><input class="in" type="date" data-k="esp.' + i + '.data" value="' + esc(x.data) + '" aria-label="Data">' +
+          '<label><input type="checkbox" data-k="esp.' + i + '.fechado"' + (x.fechado ? ' checked' : '') + '> Fechado</label>' +
+          (x.fechado ? '' : '<input class="in" type="time" data-k="esp.' + i + '.abre" value="' + esc(x.abre) + '" aria-label="Abre"><span>às</span><input class="in" type="time" data-k="esp.' + i + '.fecha" value="' + esc(x.fecha) + '" aria-label="Fecha">') +
+          '<button type="button" class="pn-link perigo" data-pn-tiraesp="' + i + '">Remover</button></div>';
+      }).join('') + '</div><button type="button" class="btn ghost" data-pn="nova-data">Adicionar data</button></section>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-loja">Salvar loja e horários</button><button type="button" class="btn ghost" data-pn="desfazer">Desfazer alterações</button></div>';
+  }
+
+  async function salvarLoja(btn) {
+    var o = S.edit.obj;
+    var w = String(o.whatsapp).replace(/\D/g, '');
+    if (!/^55\d{10,11}$/.test(w)) return aviso('WhatsApp inválido. Use 55 + DDD + número, só números (ex.: 5547991404861).', true);
+    var dias = [];
+    for (var i = 0; i < o.dias.length; i++) {
+      var d = o.dias[i];
+      if (!d.aberto) continue;
+      if (!d.abre || !d.fecha || d.abre >= d.fecha) return aviso('Confira o horário de ' + DIAS[i][1] + ': a abertura precisa ser antes do fechamento.', true);
+      dias.push({ dia: d.dia, abre: d.abre, fecha: d.fecha });
+    }
+    if (!dias.length) return aviso('Marque pelo menos um dia aberto.', true);
+    var esp = [], vistas = {};
+    for (var j = 0; j < o.esp.length; j++) {
+      var x = o.esp[j];
+      if (!x.data) return aviso('Preencha a data da linha ' + (j + 1) + ' em Datas especiais.', true);
+      if (vistas[x.data]) return aviso('A data ' + x.data.split('-').reverse().join('/') + ' está repetida.', true);
+      vistas[x.data] = 1;
+      if (!x.fechado && (!x.abre || !x.fecha || x.abre >= x.fecha)) return aviso('Confira o horário do dia ' + x.data.split('-').reverse().join('/') + '.', true);
+      esp.push(x.fechado ? { data: x.data, fechado: true } : { data: x.data, abre: x.abre, fecha: x.fecha });
+    }
+    esp.sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.from('site_config').update({ whatsapp: w, top_strip: String(o.top_strip || '').trim(), hours: dias, special_hours: esp, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    btn.disabled = false;
+    if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
+    S.edit = null;
+    await carregar();
+    aviso('Loja e horários salvos. Atualize a página do site para ver.');
+  }
+
+  /* ---------- EQUIPE (admin) ---------- */
+  function equipe() {
+    if (!S.equipe) { carregarEquipe(); return '<p class="sm">Carregando contas...</p>'; }
+    var q = S.qe.trim().toLowerCase();
+    var l = S.equipe.filter(function (u) { return !q || ((u.full_name || '') + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase().indexOf(q) >= 0; });
+    var equipeN = S.equipe.filter(function (u) { return u.role === 'admin' || u.role === 'vendedor'; }).length;
+    return '<p class="sm">' + equipeN + ' pessoas na equipe e ' + (S.equipe.length - equipeN) + ' clientes. O vendedor cuida de produtos, preços, estoque e coleções; o administrador também mexe no início do site, horários e equipe.</p>' +
+      '<div class="pn-barra"><input class="in" type="search" placeholder="Buscar por nome, e-mail ou telefone" value="' + esc(S.qe) + '" data-pn-busca="qe" aria-label="Buscar contas"></div>' +
+      '<div class="pn-lista">' + l.slice(0, 80).map(function (u) {
+        var eu = u.id === S.uid;
+        var ops = ['customer', 'vendedor', 'admin'].concat(u.role === 'entregador' ? ['entregador'] : []);
+        return '<div class="pn-user' + (u.ativo ? '' : ' off') + '"><span class="pn-pi"><b>' + esc(u.full_name || 'Sem nome') + (eu ? ' (você)' : '') + '</b><small>' + esc([u.email, u.phone].filter(Boolean).join(' · ')) + '</small></span>' +
+          (eu ? '<span class="pn-tag">' + PAPEIS[u.role] + '</span>' :
+            '<select class="in" data-pn-papel="' + u.id + '" aria-label="Perfil de ' + esc(u.full_name || u.email) + '">' + ops.map(function (p) { return '<option value="' + p + '"' + (u.role === p ? ' selected' : '') + '>' + PAPEIS[p] + '</option>'; }).join('') + '</select>' +
+            '<button type="button" class="chip" data-pn-salvapapel="' + u.id + '">' + (S.confirma === 'papel:' + u.id ? 'Confirmar' : 'Salvar') + '</button>' +
+            '<button type="button" class="pn-link' + (u.ativo ? ' perigo' : '') + '" data-pn-ativa="' + u.id + '">' + (S.confirma === 'ativa:' + u.id ? 'Confirmar' : u.ativo ? 'Suspender' : 'Reativar') + '</button>') +
+          '</div>';
+      }).join('') + (l.length > 80 ? '<p class="sm">Mostrando 80 de ' + l.length + '. Use a busca para achar uma conta.</p>' : '') + '</div>';
+  }
+
+  async function carregarEquipe() {
+    var r = await S.sb.rpc('brands_painel_equipe');
+    if (r.error) { S.equipe = []; render(); return aviso('Não foi possível carregar a equipe: ' + erroTxt(r.error), true); }
+    S.equipe = r.data || [];
+    if (S.sec === 'equipe' && !S.edit) render();
+  }
+
+  async function salvarPapel(id) {
+    var sel = S.root.querySelector('[data-pn-papel="' + id + '"]'), u = S.equipe.find(function (x) { return x.id === id; });
+    if (!sel || sel.value === u.role) return aviso('Nada mudou nessa conta.');
+    if (sel.value === 'admin' && S.confirma !== 'papel:' + id) {
+      S.confirma = 'papel:' + id; var v = sel.value; render();
+      S.root.querySelector('[data-pn-papel="' + id + '"]').value = v;
+      return aviso('Atenção: administrador pode mudar tudo no site, inclusive a equipe. Clique em Confirmar para continuar.', true);
+    }
+    S.confirma = null;
+    var r = await S.sb.rpc('brands_admin_definir_papel', { p_usuario: id, p_papel: sel.value });
+    if (r.error) { render(); return aviso(erroTxt(r.error), true); }
+    u.role = sel.value; render();
+    aviso((u.full_name || u.email) + ' agora é ' + PAPEIS[u.role] + '. A mudança vale quando a pessoa atualizar a página.');
+  }
+
+  async function ativarConta(id) {
+    var u = S.equipe.find(function (x) { return x.id === id; });
+    if (S.confirma !== 'ativa:' + id) { S.confirma = 'ativa:' + id; return render(); }
+    S.confirma = null;
+    var r = await S.sb.rpc('brands_admin_ativar_conta', { p_usuario: id, p_ativo: !u.ativo });
+    if (r.error) { render(); return aviso(erroTxt(r.error), true); }
+    u.ativo = !u.ativo; render();
+    aviso(u.ativo ? 'Conta reativada.' : 'Conta suspensa: ela não consegue mais usar o painel.');
+  }
+
+  /* ---------- eventos ---------- */
+  function ligar(el) {
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || !el.contains(b) || !el.querySelector('.pnl') && b.dataset.pn !== 'recarregar') return;
+      var D = b.dataset;
+      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; if (S.sec === 'equipe') S.equipe = null; return render(); }
+      if (D.pnEdita) { S.sec = 'produtos'; return editarProduto(D.pnEdita); }
+      if (D.pnCol) return editarColecao(D.pnCol);
+      if (D.pnTira) { setK(S.edit.obj, D.pnTira, ''); return render(); }
+      if (D.pnTirapeca) { var a = D.pnTirapeca.split('.'); S.edit.obj.looks[+a[0]].products.splice(+a[1], 1); return render(); }
+      if (D.pnTiralook) { S.edit.obj.looks.splice(+D.pnTiralook, 1); return render(); }
+      if (D.pnMove) { var m = D.pnMove.split('.'), i = +m[0], j = i + +m[1], L = S.edit.obj.looks; var t = L[i]; L[i] = L[j]; L[j] = t; return render(); }
+      if (D.pnAddpeca) return addPeca(+D.pnAddpeca);
+      if (D.pnTiraesp) { S.edit.obj.esp.splice(+D.pnTiraesp, 1); return render(); }
+      if (D.pnCatsalva) return catAcao('nome', D.pnCatsalva);
+      if (D.pnCatativa) return catAcao('ativa', D.pnCatativa);
+      if (D.pnCatexclui) return catAcao('exclui', D.pnCatexclui);
+      if (D.pnSalvapapel) return salvarPapel(D.pnSalvapapel);
+      if (D.pnAtiva) return ativarConta(D.pnAtiva);
+      switch (D.pn) {
+        case 'recarregar': S.edit = null; S.equipe = null; return carregar();
+        case 'voltar': S.edit = null; S.confirma = null; return render();
+        case 'desfazer': S.edit = null; return render();
+        case 'novo-produto': S.sec = 'produtos'; return editarProduto(null);
+        case 'nova-colecao': S.sec = 'colecoes'; return editarColecao(null);
+        case 'salvar-produto': return salvarProduto(b);
+        case 'excluir-produto': return excluirProduto();
+        case 'salvar-colecao': return salvarColecao(b);
+        case 'excluir-colecao': return excluirColecao();
+        case 'novo-look': S.edit.obj.looks.push({ photo_url: '', gender: '', products: [] }); return render();
+        case 'nova-cat': return catAcao('nova');
+        case 'salvar-inicio': return salvarInicio(b);
+        case 'salvar-loja': return salvarLoja(b);
+        case 'nova-data': S.edit.obj.esp.push({ data: '', fechado: true, abre: '09:00', fecha: '18:00' }); return render();
+      }
+    });
+
+    var mudou = function (e) {
+      var t = e.target;
+      if (!S.root || !S.root.contains(t)) return;
+      if (t.dataset.pnBusca) {
+        S[t.dataset.pnBusca] = t.value;
+        var pos = t.selectionStart;
+        var corpoEl = S.root.querySelector('.pn-corpo'); corpoEl.innerHTML = corpo();
+        var n = S.root.querySelector('[data-pn-busca="' + t.dataset.pnBusca + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } }
+        return;
+      }
+      if (t.matches('[data-pn-filtro]')) { S.st = t.value; return render(); }
+      if (t.dataset.pnEst && S.edit) { S.edit.obj.estoque[t.dataset.pnEst] = t.value; return; }
+      var k = t.dataset.k;
+      if (!k || !S.edit) return;
+      var v = t.type === 'checkbox' ? t.checked : t.value;
+      setK(S.edit.obj, k, v);
+      if (t.matches('[data-pn-tams]') && e.type === 'input') { var g = S.root.querySelector('#pn-estoque'); if (g) g.innerHTML = gradeEstoque(S.edit.obj); }
+      if (t.matches('[data-pn-slug]')) S.edit.slugManual = true;
+      if (t.matches('[data-pn-nomecol]') && !S.edit.slugManual) {
+        S.edit.obj.slug = slugify(v);
+        var s = S.root.querySelector('[data-pn-slug]'); if (s) s.value = S.edit.obj.slug;
+      }
+      /* checkboxes que mudam o formulário (dia aberto, data fechada) */
+      if (t.type === 'checkbox' && /^(dias|esp)\./.test(k)) render();
+    };
+    el.addEventListener('input', mudou);
+    el.addEventListener('change', async function (e) {
+      var t = e.target;
+      if (t.dataset.pnUp) {
+        var f = t.files && t.files[0];
+        if (!f) return;
+        var box = t.closest('.pn-midia');
+        if (box) box.classList.add('enviando');
+        aviso('Enviando arquivo...');
+        try {
+          var url = await enviar(f, t.dataset.pasta, t.dataset.tipo);
+          setK(S.edit.obj, t.dataset.pnUp, url);
+          render();
+          aviso('Arquivo enviado. Não esqueça de salvar.');
+        } catch (x) {
+          if (box) box.classList.remove('enviando');
+          t.value = '';
+          aviso('Não foi possível enviar: ' + erroTxt(x), true);
+        }
+        return;
+      }
+      if (t.type === 'checkbox' || t.tagName === 'SELECT' || t.type === 'date' || t.type === 'time') mudou(e);
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (e.target.dataset.pnBuscaPeca != null) { e.preventDefault(); addPeca(+e.target.dataset.pnBuscaPeca); }
+      if (e.target.id === 'pn-novacat') { e.preventDefault(); catAcao('nova'); }
+    });
+  }
+
+  window.BrandsPainel = { abrir: abrir, montado: montado };
+})();

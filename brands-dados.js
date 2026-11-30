@@ -5,7 +5,7 @@
    - Se o banco não responder em alguns segundos, o site abre com o collections.js (o catálogo fixo).
    Depois disso carrega colecoes.js e app.js. */
 (function () {
-  var V = '2';
+  var V = '3';
   var CFG = window.BRANDS_CONFIG || {};
   var ESPERA = 5000;
   var feito = false;
@@ -13,7 +13,7 @@
   function carregaSite() {
     if (feito) return;
     feito = true;
-    ['colecoes.js', 'app.js'].reduce(function (antes, src) {
+    ['colecoes.js', 'app.js', 'painel.js'].reduce(function (antes, src) {
       return antes.then(function () {
         return new Promise(function (ok) {
           var s = document.createElement('script');
@@ -135,11 +135,65 @@
         var pl = v.play(); if (pl && pl.catch) pl.catch(function () { });
       }
     }
+    if (Array.isArray(conf.hours) && conf.hours.length) horarios(conf);
+    if (conf.whatsapp) {
+      var w = conf.whatsapp.replace(/^55/, '');
+      var fone = '(' + w.slice(0, 2) + ') ' + w.slice(2, w.length - 4) + '-' + w.slice(-4);
+      document.querySelectorAll('[data-fone]').forEach(function (e) { e.textContent = fone; });
+    }
     if (conf.whatsapp) {
       document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) {
         a.href = a.href.replace(/wa\.me\/\d+/, 'wa.me/' + conf.whatsapp);
       });
     }
+  }
+
+  /* textos de horário do site, montados a partir dos horários do painel */
+  var NOMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  function hora(t) { var p = String(t || '').split(':'); return +p[0] + 'h' + (p[1] && p[1] !== '00' ? p[1] : ''); }
+  function horarios(conf) {
+    var porDia = {};
+    conf.hours.forEach(function (h) { if (h && !h.fechado && h.abre && h.fecha) porDia[+h.dia] = h; });
+    var ordem = [1, 2, 3, 4, 5, 6, 0], grupos = [], fechados = [];
+    ordem.forEach(function (d) {
+      var h = porDia[d];
+      if (!h) { fechados.push(d); return; }
+      var g = grupos[grupos.length - 1];
+      if (g && g.abre === h.abre && g.fecha === h.fecha && ordem.indexOf(g.fim) === ordem.indexOf(d) - 1) g.fim = d;
+      else grupos.push({ ini: d, fim: d, abre: h.abre, fecha: h.fecha });
+    });
+    var dias = function (g, n) { return g.ini === g.fim ? n[g.ini] : n[g.ini] + ' a ' + n[g.fim].toLowerCase(); };
+    var faixa = function (g) { return hora(g.abre) + ' às ' + hora(g.fecha); };
+    var curto = grupos.map(function (g) { return (g.ini === g.fim ? CURTO[g.ini] : CURTO[g.ini] + ' a ' + CURTO[g.fim]) + ', ' + faixa(g); }).join(' · ');
+    var longoAbre = grupos.map(function (g) { return dias(g, NOMES) + ', das ' + faixa(g); }).join('; ');
+    var nomesFechados = fechados.map(function (d) { return NOMES[d]; });
+    var txtFechado = nomesFechados.length ? nomesFechados.join(', ').replace(/, ([^,]*)$/, ' e $1') + (nomesFechados.length > 1 ? ' fechados' : ' fechado') : '';
+    var put = function (sel, t) { document.querySelectorAll(sel).forEach(function (e) { e.textContent = t; e.hidden = !t; }); };
+    put('[data-horario="curto"]', curto);
+    put('[data-horario="longo"]', longoAbre + '.' + (txtFechado ? ' ' + txtFechado + '.' : ''));
+    put('[data-horario="rodape"]', grupos.map(function (g) { return dias(g, NOMES) + ', ' + faixa(g); }).join('; '));
+    put('[data-horario="rodape-fechado"]', txtFechado);
+
+    /* datas especiais: só as de hoje em diante */
+    var hoje = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+    var hojeTxt = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+    var esp = (conf.special_hours || []).filter(function (x) { return x && x.data >= hojeTxt; })
+      .sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+    document.querySelectorAll('[data-especiais]').forEach(function (box) {
+      box.hidden = !esp.length;
+      var tit = box.querySelector('h2,h3'), tab = box.querySelector('table');
+      if (tit) tit.textContent = 'Horários especiais';
+      if (!tab) return;
+      tab.textContent = '';
+      esp.forEach(function (x) {
+        var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+        var p = x.data.split('-');
+        a.textContent = p[2] + '/' + p[1];
+        b.textContent = x.fechado ? 'Fechado' : hora(x.abre) + ' às ' + hora(x.fecha);
+        tr.append(a, b); tab.appendChild(tr);
+      });
+    });
   }
 
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey || !window.fetch) return carregaSite();

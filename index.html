@@ -20,6 +20,7 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="painel.css?v=1">
 </head>
 
 <body>
@@ -73,7 +74,8 @@
     <div class="ovs"><svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 1.5l3.1 6.9 7.4.8-5.5 5 1.6 7.4L12 17.8 5.4 21.6 7 14.2 1.5 9.2l7.4-.8z" fill="#EDB93C" />
       </svg></div>
-    <div class="ovf">Seg a Sáb, 9h30 às 18h30 · (47) 99140-4861</div>
+    <div class="ovf"><span data-horario="curto">Seg a Sáb, 9h30 às 18h30</span> · <span data-fone>(47) 99140-4861</span>
+    </div>
   </div>
   <main>
     <section class="page" id="p-home">
@@ -145,7 +147,8 @@
             compra</span><i>✦</i><span>Moda de marca com preço de outlet</span><i>✦</i></div>
       </div>
       <div class="wrap chipsrow"><span>Cashback de 15%</span><span>Novidades toda semana</span><span>4,9 no
-          Google</span><span>Estacionamento em parceria</span><span>Seg a Sáb, 9h30 às 18h30</span></div>
+          Google</span><span>Estacionamento em parceria</span><span data-horario="curto">Seg a Sáb, 9h30 às 18h30</span>
+      </div>
 
       <!-- Masculino e Feminino: lado a lado no computador; no celular um por vez (deslizar ou seta).
            Vídeos: assets/categorias/masculino.mp4 e feminino.mp4 (os mesmos do topo da página de Categorias).
@@ -216,9 +219,9 @@
           </div>
           <dl>
             <dt>Horário</dt>
-            <dd>Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
+            <dd data-horario="longo">Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
             <dt>WhatsApp</dt>
-            <dd>(47) 99140-4861</dd>
+            <dd data-fone>(47) 99140-4861</dd>
             <dt>Novidades</dt>
             <dd>Toda semana, na loja e no WhatsApp.</dd>
           </dl>
@@ -237,7 +240,7 @@
       <div class="camp sec" style="padding:clamp(22px,4vw,48px)" id="camp"></div>
       <div class="btns"><a class="btn red" data-wa="Olá! Vi a campanha da semana no site e queria saber mais."
           target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>
-      <div class="sec">
+      <div class="sec" data-especiais>
         <h2 style="margin-bottom:16px">Horários especiais de novembro</h2>
         <table class="hours">
           <tr>
@@ -335,16 +338,16 @@
             <dt>Estacionamento</dt>
             <dd>Em parceria, perto da loja. Pergunte na entrada.</dd>
             <dt>Horário</dt>
-            <dd>Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
+            <dd data-horario="longo">Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
             <dt>WhatsApp</dt>
-            <dd>(47) 99140-4861</dd>
+            <dd data-fone>(47) 99140-4861</dd>
           </dl>
           <div class="btns"><a class="btn red"
               href="https://www.google.com/maps/search/?api=1&query=R.%20M%C3%A1rio%20Lobo%2C%20131%20-%20Centro%2C%20Joinville%20-%20SC"
               target="_blank" rel="noopener">Abrir rota no Maps</a><a class="btn ghost"
               data-wa="Olá! Estou chegando na loja." target="_blank" rel="noopener">Falar no WhatsApp</a></div>
         </div>
-        <div>
+        <div data-especiais>
           <h3 style="margin-bottom:8px">Horários especiais de novembro</h3>
           <table class="hours">
             <tr>
@@ -420,7 +423,7 @@
       <div class="ph">
         <h1>Políticas da loja</h1>
         <p>Trocas, devoluções, formas de pagamento, retirada e regras do cashback ainda precisam ser confirmadas pela
-          loja. Enquanto isso, fale com a equipe pelo WhatsApp (47) 99140-4861.</p>
+          loja. Enquanto isso, fale com a equipe pelo WhatsApp <span data-fone>(47) 99140-4861</span>.</p>
       </div>
     </section>
   </main>
@@ -437,8 +440,9 @@
       </div>
       <div class="ft-col">
         <h3>Atendimento</h3><a data-wa="Olá! Vim pelo site da Brands Outlet." target="_blank" rel="noopener">WhatsApp
-          (47) 99140-4861</a><a href="#loja">R. Mário Lobo, 131, Loja 3, Centro, Joinville</a><span>Segunda a sábado,
-          9h30 às 18h30</span><span>Domingo fechado</span>
+          <span data-fone>(47) 99140-4861</span></a><a href="#loja">R. Mário Lobo, 131, Loja 3, Centro,
+          Joinville</a><span data-horario="rodape">Segunda a sábado,
+          9h30 às 18h30</span><span data-horario="rodape-fechado">Domingo fechado</span>
       </div>
       <div class="ft-col ft-news">
         <h3>Receba as novidades da semana, ofertas e lançamentos da Brands em primeira mão pelo WhatsApp.</h3>
@@ -513,7 +517,7 @@
   <script src="config.js"></script>
   <script src="collections.js"></script>
   <!-- lê o catálogo do banco e depois carrega colecoes.js e app.js -->
-  <script src="brands-dados.js?v=2"></script>
+  <script src="brands-dados.js?v=3"></script>
 
   <!-- Carrossel de categorias da página inicial: setas e arrastar com o mouse (apenas visual, independente do app.js) -->
   <script>
