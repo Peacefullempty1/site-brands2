@@ -157,7 +157,7 @@ $$('.st').forEach(e => {
 
 /* rotas */
 
-const R = ['home', 'masculino', 'feminino', 'novidades', 'cashback', 'bastidores', 'vagas', 'loja', 'produtos', 'carrinho', 'conta', 'categorias', 'favoritos', 'admin', 'login', 'cadastro', 'recuperar', 'politicas', 'colecao'];
+const R = ['home', 'masculino', 'feminino', 'novidades', 'cashback', 'bastidores', 'vagas', 'loja', 'produtos', 'carrinho', 'conta', 'categorias', 'favoritos', 'admin', 'login', 'cadastro', 'recuperar', 'politicas', 'colecao', 'finalizar'];
 const nav = document.getElementById('nav'), mt = document.getElementById('mt'), ov = document.getElementById('ov');
 
 function route() {
@@ -181,7 +181,7 @@ function route() {
     return;
   }
 
-  const cur = ['login', 'cadastro', 'recuperar', 'favoritos', 'admin'].includes(h) ? 'conta' : h === 'produtos' ? 'categorias' : h;
+  const cur = ['login', 'cadastro', 'recuperar', 'favoritos', 'admin'].includes(h) ? 'conta' : h === 'produtos' ? 'categorias' : h === 'finalizar' ? 'carrinho' : h;
 
   if (h === 'favoritos' || h === 'admin') {
     tab = h;
@@ -234,6 +234,7 @@ let authReady = !sbClient; /* fica true quando o Supabase responde se há sessã
 
 const PRIVADAS = {
   carrinho: 'Entre ou crie sua conta para ver sua sacola.',
+  finalizar: 'Entre ou crie sua conta para finalizar o pedido.',
   conta: 'Entre ou crie sua conta para acessar sua área.',
   favoritos: 'Entre ou crie sua conta para ver seus favoritos.',
   admin: 'Entre com sua conta da equipe da loja.'
@@ -443,7 +444,7 @@ function catalogoDasColecoes() {
         n: pc.nome,
         ref: pc.codigo,
         desc: pc.descricao || '',
-        g: gen === 'f' ? 'Feminino' : gen === 'm' ? 'Masculino' : (FEM.test(pc.nome) ? 'Feminino' : 'Masculino'),
+        g: gen === 'f' ? 'Feminino' : gen === 'm' ? 'Masculino' : gen === 'u' ? 'Unissex' : (FEM.test(pc.nome) ? 'Feminino' : 'Masculino'),
         c: pc.categoria || plural(pc.nome),
         o: c.nome || 'Brands',
         col: c.nome,
@@ -567,7 +568,8 @@ function rcatHero(base) {
 
 function rcatalogo() {
   const q = FL.q.trim().toLowerCase();
-  const base = PR.filter(p => !FL.g || p.g === FL.g);
+  /* peças unissex aparecem em Masculino e em Feminino */
+  const base = PR.filter(p => !FL.g || p.g === FL.g || p.g === 'Unissex');
   if (FL.c && !base.some(p => p.c === FL.c)) FL.c = '';
 
   const l = base.filter(p =>
@@ -662,7 +664,9 @@ function racc() {
       : '<div class="empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.4A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg><p>Sua lista de desejos está vazia.<br>Toque no coração das peças para salvar aqui.</p><a class="btn red" href="#produtos">Ver produtos</a></div>';
   }
 
-  if (tab === 'pedidos') {
+  if (tab === 'pedidos' && window.BrandsPedido && sbUser) {
+    h = '<p class="sm">Carregando seus pedidos...</p>';
+  } else if (tab === 'pedidos') {
     h = orders.length
       ? orders.map(o => `<div class="od"><div><b>Pedido #${esc(o.id)}</b><small>${esc(o.d)} · ${esc(o.st)}</small></div><ul>${o.it.map(i => `<li>${esc(i)}</li>`).join('')}</ul><b>${Rm(o.t)}</b></div>`).join('')
       : '<p class="em">Você ainda não tem pedidos. Quando finalizar um pelo WhatsApp, ele aparece aqui.</p>';
@@ -687,12 +691,13 @@ function racc() {
   }
 
   $('#ac').innerHTML = h + (
-    tab === 'admin'
+    tab === 'admin' || (tab === 'pedidos' && window.BrandsPedido && sbUser)
       ? ''
       : '<p class="sm" style="margin-top:24px">Favoritos, pedidos de demonstração e endereços ficam salvos neste aparelho.</p>'
   );
 
   if (tab === 'config') $('#th').value = cfg.theme || 'auto';
+  if (tab === 'pedidos' && window.BrandsPedido && sbUser) window.BrandsPedido.meusPedidos($('#ac'));
 
   if (tab === 'admin' && isAdmin) {
     if (window.BrandsPainel) window.BrandsPainel.abrir($('#ac'), {
@@ -715,7 +720,17 @@ function applyCfg() {
   d.classList.toggle('calm', !!cfg.cm);
 }
 
+/* Finalizar: abre a tela de pedido (retirada/entrega e pagamento). O pedido vai para o banco. */
 function checkout() {
+  if (!cart.length) return;
+  if (window.BrandsPedido) window.BrandsPedido.novo();
+  od(false);
+  if (location.hash === '#finalizar') onRoute('finalizar');
+  else location.hash = 'finalizar';
+}
+
+/* plano B (sem banco): manda o pedido pelo WhatsApp, como era antes */
+window.checkoutWhatsApp = function () {
   if (!cart.length) return;
 
   const L = cart.map(x => {
@@ -747,7 +762,7 @@ function checkout() {
   tab = 'pedidos';
   location.hash = 'conta';
   racc();
-}
+};
 
 /* ==========================================
    ROTAS INTERNAS
@@ -758,6 +773,7 @@ function onRoute(h) {
   od(false);
 
   if (h === 'carrinho') rcart();
+  if (h === 'finalizar' && window.BrandsPedido) window.BrandsPedido.finalizar($('#ckbox'));
   if (h === 'conta') racc();
   if (h === 'categorias') rcatalogo();
   if (h === 'login') rauth(authMode);

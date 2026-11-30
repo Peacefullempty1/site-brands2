@@ -8,14 +8,14 @@
   var S = { sb: null, uid: null, papel: '', nome: '', aoFechar: null, root: null, sec: 'resumo', d: null, edit: null, q: '', st: 'ativos', equipe: null, qe: '', confirma: null };
 
   var SECOES = [
-    ['resumo', 'Visão geral'], ['produtos', 'Produtos'], ['colecoes', 'Coleções'], ['categorias', 'Categorias']
+    ['resumo', 'Visão geral'], ['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['colecoes', 'Coleções'], ['categorias', 'Categorias']
   ];
   /* linha pequena acima do título de cada seção */
   var CHAMADA = {
-    resumo: 'Como está a loja hoje', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
+    resumo: 'Como está a loja hoje', pedidos: 'Atualiza sozinho', entrega: 'Bairros, reserva e PIX', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
     categorias: 'Tipos de peça', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
   };
-  var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['equipe', 'Equipe']];
+  var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['entrega', 'Entrega e pagamento'], ['equipe', 'Equipe']];
   var PAPEIS = { customer: 'Cliente', vendedor: 'Vendedor', entregador: 'Entregador', admin: 'Administrador' };
   var DIAS = [[1, 'Segunda'], [2, 'Terça'], [3, 'Quarta'], [4, 'Quinta'], [5, 'Sexta'], [6, 'Sábado'], [0, 'Domingo']];
   var FOCOS = [['50% 15%', 'Topo'], ['50% 50%', 'Centro'], ['50% 85%', 'Base']];
@@ -46,9 +46,11 @@
     }
     S.root = app;
     document.body.classList.add('pnl-aberto');
+    clearInterval(S.timer);
+    S.timer = setInterval(vigiarPedidos, 20000);
     if (el) el.innerHTML = '<p class="sm">O painel está aberto.</p>';
     app.innerHTML = '<div class="pnl"><aside class="pnl-side"><p class="pnl-eye">Painel</p></aside><main class="pnl-main"><p class="sm">Carregando o painel...</p></main></div>';
-    return carregar();
+    return carregar().then(vigiarPedidos);
   }
 
   function fechar() {
@@ -56,11 +58,12 @@
     if (!app) return;
     app.remove();
     S.root = null;
+    clearInterval(S.timer); S.timer = null;
     document.body.classList.remove('pnl-aberto');
     if (S.aoFechar) S.aoFechar();
   }
   /* qualquer navegação do site (Ver o site, voltar do navegador, menu) fecha o painel */
-  addEventListener('hashchange', fechar);
+  addEventListener('hashchange', function () { if (location.hash !== '#admin') fechar(); });
 
   function montado(el, uid) { return !!(document.getElementById('pnl-app') && S.uid === uid); }
 
@@ -75,14 +78,16 @@
       sb.from('collections').select('*').order('sort').order('name'),
       sb.from('looks').select('*').order('sort'),
       sb.from('look_items').select('*').order('sort'),
-      sb.from('site_config').select('*').eq('id', 1).maybeSingle()
+      sb.from('site_config').select('*').eq('id', 1).maybeSingle(),
+      sb.from('delivery_areas').select('*').order('name')
     ];
     try {
       var r = await Promise.all(q);
       var falha = r.find(function (x) { return x.error; });
       if (falha) throw falha.error;
       if (!S.root) return;
-      S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {} };
+      S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {}, bairros: r[7].data || [] };
+      if (S.sec === 'pedidos') S.ped = null;
       render();
     } catch (e) {
       console.error('Painel:', e);
@@ -103,12 +108,15 @@
       '<div class="pnl">' +
       '<aside class="pnl-side"><p class="pnl-eye">Painel</p><p class="pnl-marca">BRANDS</p>' +
       '<nav class="pnl-nav" aria-label="Seções do painel">' + secs.map(function (x) {
-        return '<button type="button" class="' + (S.sec === x[0] ? 'on' : '') + '" data-pn-sec="' + x[0] + '"' + (S.sec === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>';
+        var n = x[0] === 'pedidos' && S.pend ? '<i>' + S.pend + '</i>' : '';
+        return '<button type="button" class="' + (S.sec === x[0] ? 'on' : '') + '" data-pn-sec="' + x[0] + '"' + (S.sec === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + n + '</button>';
       }).join('') + '</nav>' +
       '<div class="pnl-pe"><p class="pnl-quem">' + esc(S.nome || 'Equipe') + '<small>' + (admin() ? 'Administrador' : 'Vendedor') + '</small></p>' +
       '<a class="pnl-site" href="#home">← Ver o site</a></div></aside>' +
       '<main class="pnl-main"><header class="pnl-cab"><div><p class="pnl-eye">' + esc(CHAMADA[S.sec] || '') + '</p><h1>' + esc(titulo) + '</h1></div>' +
-      '<button type="button" class="chip" data-pn="recarregar">Atualizar dados</button></header>' +
+      (S.sec === 'pedidos' && !S.edit ? '<div class="pnl-filtros">' + FILTROS.map(function (f) {
+        return '<button type="button" class="chip' + (S.pf === f[0] ? ' on' : '') + '" data-pn-pf="' + f[0] + '">' + f[1] + '</button>';
+      }).join('') + '</div>' : '<button type="button" class="chip" data-pn="recarregar">Atualizar dados</button>') + '</header>' +
       '<p class="pn-msg" id="pn-msg" role="status" aria-live="polite"></p>' +
       '<div class="pn-corpo">' + corpo() + '</div></main></div>';
     var m2 = S.root.querySelector('.pnl-main');
@@ -120,6 +128,8 @@
     if (S.edit && S.edit.tipo === 'produto') return formProduto();
     if (S.edit && S.edit.tipo === 'colecao') return formColecao();
     switch (S.sec) {
+      case 'pedidos': return pedidos();
+      case 'entrega': return admin() ? entrega() : '';
       case 'produtos': return listaProdutos();
       case 'colecoes': return listaColecoes();
       case 'categorias': return categorias();
@@ -194,6 +204,7 @@
       }).join('') + '</section>';
     };
     return '<div class="pn-stats">' +
+      card(S.pend || 0, (S.pend === 1 ? 'pedido esperando' : 'pedidos esperando') + ' confirmação', 'pedidos') +
       card(ativos.length, 'peças à venda', 'produtos') +
       card(S.d.prod.length - ativos.length, 'peças escondidas', 'produtos') +
       card(cols.length, 'coleções no site', 'colecoes') +
@@ -203,6 +214,149 @@
       lista('Esgotados', semEst, 'Peças ativas com estoque zerado. Elas não aparecem no site até ter estoque.') +
       lista('Estoque baixo', baixo, 'Peças com 1 ou 2 unidades no total.') +
       lista('Sem foto', semFoto, 'Peças ativas sem foto cadastrada.');
+  }
+
+  /* ---------- PEDIDOS ---------- */
+  var FILTROS = [['andamento', 'Em andamento'], ['hoje', 'Hoje'], ['concluidos', 'Concluídos'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
+  var PAG = { pix: 'PIX', cartao: 'Cartão', dinheiro: 'Dinheiro' };
+  S.pf = 'andamento'; S.ped = null; S.pend = 0;
+  var dataBR = function (d) { var p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : ''; };
+  var horaBR = function (iso) { var d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  var rotulo = function (o) {
+    return { pendente: o.pagamento === 'pix' ? 'Aguardando PIX' : 'Novo pedido', confirmado: o.tipo === 'retirada' ? 'Separando' : 'Preparando entrega', pronto: 'Pronto para retirar', saiu: 'Saiu para entrega', concluido: o.tipo === 'retirada' ? 'Retirado' : 'Entregue', cancelado: 'Cancelado' }[o.status] || o.status;
+  };
+
+  async function vigiarPedidos() {
+    if (!S.root || !S.sb) return;
+    var r = await S.sb.rpc('brands_painel_pedidos', { p_filtro: 'andamento' });
+    if (r.error || !S.root) return;
+    var pend = (r.data || []).filter(function (o) { return o.status === 'pendente'; }).length;
+    var mudou = pend !== S.pend;
+    if (pend > S.pend && S.pend !== null && S.vigiado) aviso(pend - S.pend === 1 ? 'Chegou um pedido novo.' : 'Chegaram ' + (pend - S.pend) + ' pedidos novos.');
+    S.pend = pend; S.vigiado = true;
+    if (S.sec === 'pedidos' && !S.edit) {
+      if (S.pf === 'andamento') S.ped = r.data || [];
+      else { var r2 = await S.sb.rpc('brands_painel_pedidos', { p_filtro: S.pf }); if (!r2.error) S.ped = r2.data || []; }
+      var c = S.root && S.root.querySelector('.pn-corpo'); if (c) c.innerHTML = corpo();
+    }
+    if (mudou && S.root) {
+      var b = S.root.querySelector('[data-pn-sec="pedidos"]');
+      if (b) { var i = b.querySelector('i'); if (!i && pend) { i = document.createElement('i'); b.appendChild(i); } if (i) { i.textContent = pend; if (!pend) i.remove(); } }
+    }
+  }
+
+  async function carregarPedidos() {
+    var r = await S.sb.rpc('brands_painel_pedidos', { p_filtro: S.pf });
+    if (r.error) { S.ped = []; render(); return aviso('Não foi possível carregar os pedidos: ' + erroTxt(r.error), true); }
+    S.ped = r.data || [];
+    if (S.sec === 'pedidos' && !S.edit && S.root) { var c = S.root.querySelector('.pn-corpo'); if (c) c.innerHTML = corpo(); }
+  }
+
+  function pedidos() {
+    if (!S.ped) { carregarPedidos(); return '<p class="sm">Carregando pedidos...</p>'; }
+    if (!S.ped.length) return '<p class="em">Nenhum pedido aqui.</p>';
+    return '<div class="pd-grade">' + S.ped.map(function (o) {
+      var tel = String(o.cliente_telefone || '').replace(/\D/g, ''), telWa = tel.length <= 11 ? '55' + tel : tel;
+      var onde = o.tipo === 'retirada'
+        ? '<b>Buscar na loja</b> · ' + dataBR(o.retirar_em) + (o.reserva_ate ? ' <small>reserva até ' + new Date(o.reserva_ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</small>' : '')
+        : '<b>Entrega</b> · ' + esc(o.bairro || '') + (o.endereco ? '<small>' + esc([o.endereco.rua + ', ' + o.endereco.numero, o.endereco.complemento, o.endereco.referencia].filter(Boolean).join(' · ')) + '</small>' : '');
+      var msg = {
+        pendente: o.pagamento === 'pix' ? 'Olá, ' + o.cliente_nome + '! Recebemos seu pedido #' + o.numero + ' na Brands. Assim que o comprovante do PIX chegar, separamos tudo.' : 'Olá, ' + o.cliente_nome + '! Recebemos seu pedido #' + o.numero + ' na Brands e já vamos separar.',
+        confirmado: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' na Brands está confirmado.',
+        pronto: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' está pronto para retirar na Brands (R. Mário Lobo, 131, Loja 3).',
+        saiu: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' da Brands saiu para entrega.'
+      }[o.status] || 'Olá, ' + o.cliente_nome + '! Sobre o seu pedido #' + o.numero + ' na Brands:';
+      var bt = function (st, txt, cls) { return '<button type="button" class="btn ' + (cls || 'red') + '" data-pn-ped="' + o.id + '" data-st="' + st + '">' + txt + '</button>'; };
+      var acoes = '';
+      if (o.status === 'pendente') acoes = bt('confirmado', o.pagamento === 'pix' ? 'Aprovar pagamento' : 'Confirmar pedido');
+      if (o.status === 'confirmado') acoes = o.tipo === 'retirada' ? bt('pronto', 'Pronto para retirar') : bt('saiu', 'Saiu para entrega');
+      if (o.status === 'pronto') acoes = bt('concluido', 'Cliente retirou');
+      if (o.status === 'saiu') acoes = bt('concluido', 'Entregue');
+      if (['pendente', 'confirmado', 'pronto', 'saiu'].indexOf(o.status) >= 0) acoes += '<button type="button" class="pn-link perigo" data-pn-ped="' + o.id + '" data-st="cancelado">' + (S.confirma === 'ped:' + o.id ? 'Confirmar cancelamento' : 'Cancelar') + '</button>';
+      return '<article class="pd-card st-' + esc(o.status) + '"><header><div><b>#' + esc(o.numero) + '</b><small>' + horaBR(o.created_at) + '</small></div><span class="pd-st">' + esc(rotulo(o)) + '</span></header>' +
+        '<p class="pd-cli">' + esc(o.cliente_nome || '') + (tel ? ' · <a href="https://wa.me/' + telWa + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">' + esc(tel.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3')) + '</a>' : '') + '</p>' +
+        '<p class="pd-onde">' + onde + '</p>' +
+        '<ul>' + (o.itens || []).map(function (i) { return '<li><span>' + i.qtd + '× ' + esc(i.nome) + ' <small>' + esc([i.ref, 'Tam. ' + i.tamanho].filter(Boolean).join(' · ')) + '</small></span><b>' + brl(i.preco * i.qtd) + '</b></li>'; }).join('') + '</ul>' +
+        (o.observacao ? '<p class="pd-obs">“' + esc(o.observacao) + '”</p>' : '') +
+        '<footer><span>' + PAG[o.pagamento] + (o.pago_em && o.pagamento === 'pix' ? ' · pago' : '') + (o.troco_para ? ' · troco para ' + brl(o.troco_para) : '') + (Number(o.taxa_entrega) ? ' · entrega ' + brl(o.taxa_entrega) : '') + '</span><b>' + brl(o.total) + '</b></footer>' +
+        (o.status === 'cancelado' && o.cancelado_motivo ? '<p class="sm">' + esc(o.cancelado_motivo) + '</p>' : '') +
+        (acoes ? '<div class="pd-acoes">' + acoes + '</div>' : '') + '</article>';
+    }).join('') + '</div>';
+  }
+
+  async function mudarPedido(id, st, btn) {
+    if (st === 'cancelado' && S.confirma !== 'ped:' + id) { S.confirma = 'ped:' + id; btn.textContent = 'Confirmar cancelamento'; return; }
+    S.confirma = null; btn.disabled = true;
+    var r = await S.sb.rpc('brands_pedido_status', { p_pedido: id, p_status: st, p_motivo: null });
+    if (r.error) { btn.disabled = false; aviso(erroTxt(r.error), true); return carregarPedidos(); }
+    aviso(st === 'cancelado' ? 'Pedido cancelado. As peças voltaram ao estoque.' : 'Pedido atualizado. Avise o cliente pelo WhatsApp (toque no telefone).');
+    await carregarPedidos();
+    vigiarPedidos();
+  }
+
+  /* ---------- ENTREGA E PAGAMENTO (admin) ---------- */
+  function entrega() {
+    if (!S.edit || S.edit.tipo !== 'entrega') {
+      var c = S.d.conf;
+      S.edit = { tipo: 'entrega', obj: { retirada_ativa: c.retirada_ativa !== false, entrega_ativa: !!c.entrega_ativa, reserva_dias: String(c.reserva_dias != null ? c.reserva_dias : 2), pedido_minimo: c.pedido_minimo ? String(c.pedido_minimo).replace('.', ',') : '', pix_chave: c.pix_chave || '', pix_nome: c.pix_nome || '' } };
+    }
+    var o = S.edit.obj;
+    return '<section class="pn-bloco"><h3>Como o cliente recebe</h3><div class="pn-checks"><label><input type="checkbox" data-k="retirada_ativa"' + (o.retirada_ativa ? ' checked' : '') + '> Reservar e buscar na loja</label>' +
+      '<label><input type="checkbox" data-k="entrega_ativa"' + (o.entrega_ativa ? ' checked' : '') + '> Entrega em casa</label></div>' +
+      '<div class="g2" style="margin-top:14px"><label class="fl">Prazo máximo da reserva (dias)<input class="in" type="number" min="0" max="30" data-k="reserva_dias" value="' + esc(o.reserva_dias) + '"></label>' +
+      '<label class="fl">Pedido mínimo (R$, opcional)<input class="in" inputmode="decimal" data-k="pedido_minimo" placeholder="0" value="' + esc(o.pedido_minimo) + '"></label></div>' +
+      '<p class="sm">Com 2 dias, o cliente pode escolher buscar hoje, amanhã ou depois de amanhã (só dias com a loja aberta). Se não buscar até o fechamento do dia escolhido, o pedido é cancelado e as peças voltam ao estoque.</p></section>' +
+      '<section class="pn-bloco"><h3>PIX</h3><p class="sm">O cliente vê a chave depois de fazer o pedido e manda o comprovante pelo WhatsApp. Deixe em branco para não oferecer PIX.</p><div class="g2">' +
+      '<label class="fl">Chave PIX<input class="in" data-k="pix_chave" maxlength="120" value="' + esc(o.pix_chave) + '"></label>' +
+      '<label class="fl">Nome de quem recebe<input class="in" data-k="pix_nome" maxlength="80" value="' + esc(o.pix_nome) + '"></label></div></section>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-entrega">Salvar entrega e pagamento</button><button type="button" class="btn ghost" data-pn="desfazer">Desfazer alterações</button></div>' +
+      '<section class="pn-bloco"><h3>Bairros e taxas de entrega</h3><p class="sm">Só os bairros ativos aparecem para o cliente. Taxa 0 = entrega grátis.</p>' +
+      '<div class="pn-barra"><input class="in" id="pn-nbairro" maxlength="60" placeholder="Nome do bairro" aria-label="Nome do bairro"><input class="in pn-taxa" id="pn-ntaxa" inputmode="decimal" placeholder="Taxa (R$)" aria-label="Taxa de entrega"><button type="button" class="btn red" data-pn="novo-bairro">Adicionar bairro</button></div>' +
+      '<div class="pn-lista">' + (S.d.bairros.map(function (b) {
+        return '<div class="pn-cat"><input class="in" value="' + esc(b.name) + '" maxlength="60" data-pn-bnome="' + b.id + '" aria-label="Bairro"><input class="in pn-taxa" inputmode="decimal" value="' + esc(String(b.fee).replace('.', ',')) + '" data-pn-btaxa="' + b.id + '" aria-label="Taxa">' +
+          '<button type="button" class="chip" data-pn-bsalva="' + b.id + '">Salvar</button>' +
+          '<button type="button" class="chip' + (b.active ? '' : ' on') + '" data-pn-bativa="' + b.id + '">' + (b.active ? 'Desativar' : 'Ativar') + '</button>' +
+          '<button type="button" class="pn-link perigo" data-pn-bexclui="' + b.id + '">' + (S.confirma === 'b:' + b.id ? 'Confirmar exclusão' : 'Excluir') + '</button></div>';
+      }).join('') || '<p class="em">Nenhum bairro cadastrado. Sem bairros, a entrega não aparece para o cliente.</p>') + '</div></section>';
+  }
+
+  async function salvarEntrega(btn) {
+    var o = S.edit.obj, dias = Number(o.reserva_dias), min = num(o.pedido_minimo);
+    if (!Number.isInteger(dias) || dias < 0 || dias > 30) return aviso('O prazo da reserva precisa ser de 0 a 30 dias.', true);
+    if (min !== null && (isNaN(min) || min < 0)) return aviso('Pedido mínimo inválido.', true);
+    if (!o.retirada_ativa && !o.entrega_ativa) return aviso('Deixe pelo menos uma opção ligada (buscar na loja ou entrega).', true);
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.from('site_config').update({ retirada_ativa: !!o.retirada_ativa, entrega_ativa: !!o.entrega_ativa, reserva_dias: dias, pedido_minimo: min || 0, pix_chave: o.pix_chave.trim(), pix_nome: o.pix_nome.trim(), updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    btn.disabled = false;
+    if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
+    S.edit = null;
+    await carregar();
+    aviso('Entrega e pagamento salvos.');
+  }
+
+  async function bairroAcao(tipo, id) {
+    var r, sb = S.sb;
+    if (tipo === 'novo') {
+      var nome = ($('#pn-nbairro').value || '').trim(), taxa = num($('#pn-ntaxa').value || '0');
+      if (nome.length < 2) return aviso('Digite o nome do bairro.', true);
+      if (taxa === null || isNaN(taxa) || taxa < 0) return aviso('Taxa inválida.', true);
+      if (S.d.bairros.some(function (b) { return b.name.toLowerCase() === nome.toLowerCase(); })) return aviso('Esse bairro já está na lista.', true);
+      r = await sb.from('delivery_areas').insert({ name: nome, fee: taxa, active: true });
+    } else if (tipo === 'salva') {
+      var n2 = (S.root.querySelector('[data-pn-bnome="' + id + '"]').value || '').trim(), t2 = num(S.root.querySelector('[data-pn-btaxa="' + id + '"]').value);
+      if (n2.length < 2 || t2 === null || isNaN(t2) || t2 < 0) return aviso('Confira o nome e a taxa do bairro.', true);
+      r = await sb.from('delivery_areas').update({ name: n2, fee: t2 }).eq('id', id);
+    } else if (tipo === 'ativa') {
+      var b = S.d.bairros.find(function (x) { return x.id === id; });
+      r = await sb.from('delivery_areas').update({ active: !b.active }).eq('id', id);
+    } else if (tipo === 'exclui') {
+      if (S.confirma !== 'b:' + id) { S.confirma = 'b:' + id; return render(); }
+      S.confirma = null;
+      r = await sb.from('delivery_areas').delete().eq('id', id);
+    }
+    if (r && r.error) return aviso('Não foi possível salvar: ' + erroTxt(r.error), true);
+    var guardado = S.edit; await carregar(); S.edit = guardado; render();
+    aviso('Bairros atualizados.');
   }
 
   /* ---------- PRODUTOS ---------- */
@@ -625,7 +779,7 @@
       var b = e.target.closest('button');
       if (!b || !el.contains(b)) return;
       var D = b.dataset;
-      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; S.trocou = true; if (S.sec === 'equipe') S.equipe = null; return render(); }
+      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; S.trocou = true; if (S.sec === 'equipe') S.equipe = null; if (S.sec === 'pedidos') S.ped = null; return render(); }
       if (D.pnEdita) { S.sec = 'produtos'; return editarProduto(D.pnEdita); }
       if (D.pnCol) return editarColecao(D.pnCol);
       if (D.pnTira) { setK(S.edit.obj, D.pnTira, ''); return render(); }
@@ -634,6 +788,11 @@
       if (D.pnMove) { var m = D.pnMove.split('.'), i = +m[0], j = i + +m[1], L = S.edit.obj.looks; var t = L[i]; L[i] = L[j]; L[j] = t; return render(); }
       if (D.pnAddpeca) return addPeca(+D.pnAddpeca);
       if (D.pnTiraesp) { S.edit.obj.esp.splice(+D.pnTiraesp, 1); return render(); }
+      if (D.pnPf) { S.pf = D.pnPf; S.ped = null; return render(); }
+      if (D.pnPed) return mudarPedido(D.pnPed, D.st, b);
+      if (D.pnBsalva) return bairroAcao('salva', D.pnBsalva);
+      if (D.pnBativa) return bairroAcao('ativa', D.pnBativa);
+      if (D.pnBexclui) return bairroAcao('exclui', D.pnBexclui);
       if (D.pnCatsalva) return catAcao('nome', D.pnCatsalva);
       if (D.pnCatativa) return catAcao('ativa', D.pnCatativa);
       if (D.pnCatexclui) return catAcao('exclui', D.pnCatexclui);
@@ -653,6 +812,8 @@
         case 'nova-cat': return catAcao('nova');
         case 'salvar-inicio': return salvarInicio(b);
         case 'salvar-loja': return salvarLoja(b);
+        case 'salvar-entrega': return salvarEntrega(b);
+        case 'novo-bairro': return bairroAcao('novo');
         case 'nova-data': S.edit.obj.esp.push({ data: '', fechado: true, abre: '09:00', fecha: '18:00' }); return render();
       }
     });

@@ -5,7 +5,7 @@
    - Se o banco não responder em alguns segundos, o site abre com o collections.js (o catálogo fixo).
    Depois disso carrega colecoes.js e app.js. */
 (function () {
-  var V = '3';
+  var V = '4';
   var CFG = window.BRANDS_CONFIG || {};
   var ESPERA = 5000;
   var feito = false;
@@ -13,7 +13,7 @@
   function carregaSite() {
     if (feito) return;
     feito = true;
-    ['colecoes.js', 'app.js', 'painel.js'].reduce(function (antes, src) {
+    ['colecoes.js', 'app.js', 'pedido.js', 'painel.js'].reduce(function (antes, src) {
       return antes.then(function () {
         return new Promise(function (ok) {
           var s = document.createElement('script');
@@ -29,7 +29,7 @@
 
   function genero(g) {
     g = String(g || '').toLowerCase();
-    return g.indexOf('fem') === 0 ? 'f' : g.indexOf('masc') === 0 ? 'm' : '';
+    return g.indexOf('fem') === 0 ? 'f' : g.indexOf('masc') === 0 ? 'm' : g.indexOf('uni') === 0 ? 'u' : '';
   }
 
   /* produto do banco -> "peça" no formato do collections.js */
