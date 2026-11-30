@@ -655,7 +655,7 @@ function racc() {
 
   const u = currentProfile();
   /* painel: vendedor e admin (a permissão de verdade é conferida no banco) */
-  const isAdmin = ['admin', 'vendedor'].includes(sbProfile?.role) && sbProfile?.ativo !== false;
+  const isAdmin = ['admin', 'vendedor', 'entregador'].includes(sbProfile?.role) && sbProfile?.ativo !== false;
   const PAPEL = { admin: 'Administrador', vendedor: 'Vendedor', entregador: 'Entregador' };
 
   /* só tira do painel depois de saber o perfil (ao abrir o site direto em #admin o perfil ainda está carregando) */
@@ -667,7 +667,7 @@ function racc() {
     ? `<div class="conta-topo"><div class="conta-quem"><span class="conta-av" aria-hidden="true">${esc((nome || '?').trim().charAt(0).toUpperCase())}</span>
         <div><p class="conta-eye">Minha conta</p><h1>Olá, ${esc(nome.split(' ')[0])}</h1><p class="conta-mail">${esc(u.e)}</p>
         ${PAPEL[sbProfile?.role] ? `<p class="conta-papel">Perfil: <span>${PAPEL[sbProfile.role]}</span></p>` : ''}</div></div>
-        <div class="conta-acoes">${isAdmin ? '<button class="btn red" data-tab="admin">Painel da loja</button>' : ''}<button class="btn ghost" data-logout>Sair da conta</button></div></div>
+        <div class="conta-acoes">${isAdmin ? `<button class="btn red" data-tab="admin">${sbProfile.role === 'entregador' ? 'Painel do entregador' : 'Painel da loja'}</button>` : ''}<button class="btn ghost" data-logout>Sair da conta</button></div></div>
         <p class="promo">15% de cashback na sua próxima compra</p>`
     : '<div class="phd"><a class="login-card" href="#login"><span>Entrar / Cadastre-se</span><b>›</b></a></div>';
 

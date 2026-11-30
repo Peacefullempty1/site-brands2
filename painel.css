@@ -173,3 +173,34 @@ body.pnl-aberto { overflow: hidden; }
 .pd-acoes .btn { padding: 10px 18px; }
 .pn-taxa { max-width: 130px; flex: 0 0 130px !important; }
 @media (max-width: 860px) { .pd-grade { grid-template-columns: 1fr; } .pnl-nav button i { margin-left: 6px; } }
+
+/* Visão geral (formato da Pão na Chapa, cores da Brands) */
+.pn-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+@media (max-width: 1280px) { .pn-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .pn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pn-kpi { min-width: 0; text-align: left; padding: 20px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .2s; }
+.pn-kpi:disabled, div.pn-kpi { cursor: default; opacity: 1; }
+button.pn-kpi:not(:disabled):hover { border-color: var(--ink); }
+.pn-kpi small { display: block; font: 600 .68rem var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.pn-kpi strong { display: block; margin-top: 10px; font: 400 clamp(1.5rem, 2.1vw, 2.2rem)/1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-duas { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-bottom: 10px; }
+.pn-alertas { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 18px; }
+.pn-cartao { padding: 22px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); min-width: 0; }
+.pn-cartao h3 { margin: 0 0 18px; font: 400 1.3rem var(--serif); text-transform: uppercase; letter-spacing: .02em; }
+.pn-barras { display: flex; align-items: flex-end; gap: 6px; height: 210px; padding-top: 24px; }
+.pn-barra { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; outline: none; }
+.pn-haste { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.pn-barra i { width: 100%; max-width: 44px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--cara); transition: background .2s; }
+.pn-barra:hover i, .pn-barra:focus-visible i { background: var(--bord); }
+.pn-barra small { font-size: .7rem; color: var(--muted); }
+.pn-dica { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: .75rem; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 2; }
+.pn-barra:hover .pn-dica, .pn-barra:focus-visible .pn-dica { opacity: 1; }
+.pn-top { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+.pn-top li { display: flex; justify-content: space-between; gap: 12px; }
+.pn-top b { white-space: nowrap; }
+.pn-sub { margin: 26px 0 12px; font: 400 1.3rem var(--serif); text-transform: uppercase; }
+.pd-ent { display: flex; gap: 8px; align-items: center; }
+.pd-ent .in { flex: 1; padding: 8px 10px; }
+.pn-cod { display: flex; gap: 8px; width: 100%; }
+.pn-cod .in { width: 110px; flex: none; text-align: center; letter-spacing: .3em; font-size: 1.1rem; }
+@media (max-width: 860px) { .pn-duas { grid-template-columns: 1fr; } .pn-barras { gap: 3px; } .pn-kpi strong { font-size: 1.6rem; } }

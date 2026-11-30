@@ -12,7 +12,7 @@
   ];
   /* linha pequena acima do título de cada seção */
   var CHAMADA = {
-    resumo: 'Como está a loja hoje', pedidos: 'Atualiza sozinho', entrega: 'Bairros, reserva e PIX', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
+    resumo: 'Últimos 30 dias', entregas: 'Atualiza sozinho', pedidos: 'Atualiza sozinho', entrega: 'Bairros, reserva e PIX', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
     categorias: 'Tipos de peça', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
   };
   var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['entrega', 'Entrega e pagamento'], ['equipe', 'Equipe']];
@@ -22,6 +22,7 @@
   var IMG_OK = ['image/jpeg', 'image/png', 'image/webp'], VID_OK = ['video/mp4', 'video/webm'];
 
   var admin = function () { return S.papel === 'admin'; };
+  var entregador = function () { return S.papel === 'entregador'; };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var brl = function (n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
   var num = function (v) { var t = String(v == null ? '' : v).trim().replace(/\s/g, ''); if (!t) return null; if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.'); var n = Number(t); return isFinite(n) ? n : NaN; };
@@ -34,6 +35,7 @@
   function abrir(el, o) {
     S.sb = o.sb; S.uid = o.uid; S.papel = o.papel; S.nome = o.nome || ''; S.aoFechar = o.aoFechar || null;
     if (!admin() && SECOES_ADMIN.some(function (s) { return s[0] === S.sec; })) S.sec = 'resumo';
+    if (entregador()) S.sec = 'entregas'; else if (S.sec === 'entregas') S.sec = 'resumo';
     S.edit = null; S.equipe = null;
     var app = document.getElementById('pnl-app');
     if (!app) {
@@ -71,6 +73,9 @@
   async function carregar() {
     S.trocou = true;
     var sb = S.sb;
+    S.resumo = null;
+    /* entregador só precisa das entregas */
+    if (entregador()) { S.d = { prod: [], cat: [], est: [], col: [], looks: [], li: [], conf: {}, bairros: [] }; S.ent = null; render(); return; }
     var q = [
       sb.from('products').select('*').order('sort').order('created_at', { ascending: false }),
       sb.from('categories').select('*').order('name'),
@@ -99,7 +104,7 @@
   /* ---------- casca ---------- */
   function render() {
     if (!S.root) return;
-    var secs = SECOES.concat(admin() ? SECOES_ADMIN : []);
+    var secs = entregador() ? [['entregas', 'Minhas entregas']] : SECOES.concat(admin() ? SECOES_ADMIN : []);
     var nomeSec = (secs.find(function (x) { return x[0] === S.sec; }) || secs[0])[1];
     var titulo = S.edit && S.edit.tipo === 'produto' ? (S.edit.obj.id ? 'Editar produto' : 'Novo produto')
       : S.edit && S.edit.tipo === 'colecao' ? (S.edit.obj.id ? 'Editar coleção' : 'Nova coleção') : nomeSec;
@@ -111,7 +116,7 @@
         var n = x[0] === 'pedidos' && S.pend ? '<i>' + S.pend + '</i>' : '';
         return '<button type="button" class="' + (S.sec === x[0] ? 'on' : '') + '" data-pn-sec="' + x[0] + '"' + (S.sec === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + n + '</button>';
       }).join('') + '</nav>' +
-      '<div class="pnl-pe"><p class="pnl-quem">' + esc(S.nome || 'Equipe') + '<small>' + (admin() ? 'Administrador' : 'Vendedor') + '</small></p>' +
+      '<div class="pnl-pe"><p class="pnl-quem">' + esc(S.nome || 'Equipe') + '<small>' + (PAPEIS[S.papel] || 'Equipe') + '</small></p>' +
       '<a class="pnl-site" href="#home">← Ver o site</a></div></aside>' +
       '<main class="pnl-main"><header class="pnl-cab"><div><p class="pnl-eye">' + esc(CHAMADA[S.sec] || '') + '</p><h1>' + esc(titulo) + '</h1></div>' +
       (S.sec === 'pedidos' && !S.edit ? '<div class="pnl-filtros">' + FILTROS.map(function (f) {
@@ -129,6 +134,7 @@
     if (S.edit && S.edit.tipo === 'colecao') return formColecao();
     switch (S.sec) {
       case 'pedidos': return pedidos();
+      case 'entregas': return entregador() ? entregas() : '';
       case 'entrega': return admin() ? entrega() : '';
       case 'produtos': return listaProdutos();
       case 'colecoes': return listaColecoes();
@@ -192,30 +198,93 @@
   function getK(obj, k) { return k.split('.').reduce(function (o, x) { return o == null ? o : o[x]; }, obj); }
 
   /* ---------- RESUMO ---------- */
+  /* Visão geral no formato da Pão na Chapa: números, faturamento por dia e mais vendidos.
+     O dinheiro só aparece para o admin (o banco não manda para o vendedor). */
+  async function carregarResumo() {
+    var r = await S.sb.rpc('brands_painel_resumo');
+    S.resumo = r.error ? { erro: erroTxt(r.error) } : r.data;
+    if (S.sec === 'resumo' && !S.edit && S.root) { var c = S.root.querySelector('.pn-corpo'); if (c) c.innerHTML = corpo(); }
+  }
+
   function resumo() {
     var ativos = S.d.prod.filter(function (p) { return p.active; });
     var semEst = ativos.filter(function (p) { var t = totalEst(p.id); return t !== null && t <= 0; });
     var baixo = ativos.filter(function (p) { var t = totalEst(p.id); return t !== null && t > 0 && t <= 2; });
     var semFoto = ativos.filter(function (p) { return !p.photo_url && !p.image_key; });
-    var cols = S.d.col.filter(function (c) { return c.published; });
-    var card = function (n, t, sec) { return '<button type="button" class="pn-stat" data-pn-sec="' + sec + '"><b>' + n + '</b><span>' + t + '</span></button>'; };
     var lista = function (tit, arr, dica) {
       if (!arr.length) return '';
-      return '<section class="pn-bloco"><h3>' + tit + '</h3><p class="sm">' + dica + '</p>' + arr.slice(0, 8).map(function (p) {
+      return '<div class="pn-cartao"><h3>' + tit + '</h3><p class="sm">' + dica + '</p>' + arr.slice(0, 6).map(function (p) {
         return '<button type="button" class="pn-linha" data-pn-edita="' + p.id + '"><span>' + esc(p.name) + '<small>' + esc(p.ref || '') + '</small></span><em>Editar</em></button>';
-      }).join('') + '</section>';
+      }).join('') + '</div>';
     };
-    return '<div class="pn-stats">' +
-      card(S.pend || 0, (S.pend === 1 ? 'pedido esperando' : 'pedidos esperando') + ' confirmação', 'pedidos') +
-      card(ativos.length, 'peças à venda', 'produtos') +
-      card(S.d.prod.length - ativos.length, 'peças escondidas', 'produtos') +
-      card(cols.length, 'coleções no site', 'colecoes') +
-      card(S.d.cat.filter(function (c) { return c.active; }).length, 'categorias', 'categorias') +
-      '</div>' +
-      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="novo-produto">Cadastrar produto</button><button type="button" class="btn ghost" data-pn="nova-colecao">Nova coleção</button></div>' +
-      lista('Esgotados', semEst, 'Peças ativas com estoque zerado. Elas não aparecem no site até ter estoque.') +
-      lista('Estoque baixo', baixo, 'Peças com 1 ou 2 unidades no total.') +
-      lista('Sem foto', semFoto, 'Peças ativas sem foto cadastrada.');
+    var R = S.resumo;
+    if (!R) { carregarResumo(); return '<p class="sm">Carregando a visão geral...</p>'; }
+    if (R.erro) return '<p class="em">Não foi possível carregar a visão geral (' + esc(R.erro) + '). Confira se a migração 006 foi rodada.</p>';
+    var kpi = function (rot, v, sec) { return '<button type="button" class="pn-kpi"' + (sec ? ' data-pn-sec="' + sec + '"' : ' disabled') + '><small>' + rot + '</small><strong>' + v + '</strong></button>'; };
+    var kpis = R.admin
+      ? kpi('Pedidos hoje', R.pedidos_hoje, 'pedidos') + kpi('Faturamento hoje', brl(R.faturamento_hoje)) + kpi('Em andamento agora', R.andamento, 'pedidos') +
+        kpi('Faturamento 30 dias', brl(R.faturamento_30)) + kpi('Pedidos 30 dias', R.pedidos_30) + kpi('Ticket médio', brl(R.ticket))
+      : kpi('Pedidos hoje', R.pedidos_hoje, 'pedidos') + kpi('Esperando confirmação', R.esperando, 'pedidos') + kpi('Em andamento agora', R.andamento, 'pedidos') +
+        kpi('Pedidos 30 dias', R.pedidos_30) + kpi('Peças à venda', ativos.length, 'produtos') + kpi('Peças esgotadas', semEst.length, 'produtos');
+    /* gráfico: uma série, barras finas com topo arredondado, valor ao passar o mouse */
+    var dias = R.dias || [], campo = R.admin ? 'valor' : 'pedidos';
+    var max = Math.max.apply(null, [1].concat(dias.map(function (d) { return Number(d[campo]) || 0; })));
+    var barras = '<div class="pn-barras" role="img" aria-label="' + (R.admin ? 'Faturamento' : 'Pedidos') + ' por dia nos últimos 14 dias">' + dias.map(function (d) {
+      var v = Number(d[campo]) || 0, p = d.dia.split('-');
+      var dica = p[2] + '/' + p[1] + ': ' + (R.admin ? brl(v) + ' · ' : '') + d.pedidos + (d.pedidos === 1 ? ' pedido' : ' pedidos');
+      return '<div class="pn-barra" tabindex="0" title="' + dica + '" aria-label="' + dica + '"><span class="pn-dica">' + dica + '</span><span class="pn-haste"><i style="height:' + Math.max(v ? 3 : 0, Math.round(v / max * 100)) + '%"></i></span><small>' + p[2] + '</small></div>';
+    }).join('') + '</div>';
+    var top = (R.top || []).length ? '<ol class="pn-top">' + R.top.map(function (t) { return '<li><span>' + esc(t.nome) + '</span><b>' + t.qtd + ' un.</b></li>'; }).join('') + '</ol>' : '<p class="sm">Ainda não há vendas no período.</p>';
+    return '<div class="pn-kpis">' + kpis + '</div>' +
+      '<div class="pn-duas"><div class="pn-cartao"><h3>' + (R.admin ? 'Faturamento por dia' : 'Pedidos por dia') + ' (14 dias)</h3>' + barras + '</div>' +
+      '<div class="pn-cartao"><h3>Mais vendidos</h3>' + top + '</div></div>' +
+      '<p class="sm">Pedidos cancelados não entram nos valores.</p>' +
+      ((semEst.length || baixo.length || semFoto.length) ? '<div class="pn-duas pn-alertas">' + lista('Esgotados', semEst, 'Não aparecem no site até ter estoque.') + lista('Estoque baixo', baixo, 'Com 1 ou 2 unidades no total.') + lista('Sem foto', semFoto, 'Peças à venda sem foto.') + '</div>' : '');
+  }
+
+  /* ---------- ENTREGAS (perfil Entregador) ---------- */
+  async function carregarEntregas() {
+    var r = await S.sb.rpc('brands_entregador_painel');
+    if (r.error) { S.ent = { erro: erroTxt(r.error) }; } else S.ent = r.data;
+    if (S.sec === 'entregas' && S.root) { var c = S.root.querySelector('.pn-corpo'); if (c) { var foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pnCod : null, val = foco ? document.activeElement.value : ''; c.innerHTML = corpo(); if (foco) { var n = S.root.querySelector('[data-pn-cod="' + foco + '"]'); if (n) { n.value = val; n.focus(); } } } }
+  }
+
+  function entregas() {
+    var E = S.ent;
+    if (!E) { carregarEntregas(); return '<p class="sm">Carregando entregas...</p>'; }
+    if (E.erro) return '<p class="em">' + esc(E.erro) + '</p>';
+    var card = function (o, minha) {
+      var tel = String(o.cliente_telefone || '').replace(/\D/g, ''), telWa = tel.length <= 11 ? '55' + tel : tel;
+      var end = o.endereco ? o.endereco.rua + ', ' + o.endereco.numero : '';
+      var mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end + ', ' + (o.bairro || '') + ', Joinville - SC');
+      var acoes = !minha ? '<button type="button" class="btn red" data-pn-ent="pegar" data-id="' + o.id + '">Pegar entrega</button>'
+        : o.status === 'confirmado' ? '<button type="button" class="btn red" data-pn-ent="sair" data-id="' + o.id + '">Saí para entrega</button><button type="button" class="pn-link perigo" data-pn-ent="soltar" data-id="' + o.id + '">Devolver</button>'
+        : '<div class="pn-cod"><input class="in" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="Código de entrega do pedido ' + o.numero + '" data-pn-cod="' + o.id + '"><button type="button" class="btn red" data-pn-ent="entregar" data-id="' + o.id + '">Confirmar entrega</button></div><p class="sm">Peça ao cliente o código de 4 números que aparece no pedido dele.</p>';
+      return '<article class="pd-card st-' + (minha && o.status === 'saiu' ? 'saiu' : 'confirmado') + '"><header><div><b>#' + esc(o.numero) + '</b><small>' + o.pecas + (o.pecas === 1 ? ' peça' : ' peças') + '</small></div><span class="pd-st">' + (minha ? (o.status === 'saiu' ? 'Em rota' : 'Separado para você') : 'Disponível') + '</span></header>' +
+        '<p class="pd-onde"><b>' + esc(o.bairro || '') + '</b><small>' + esc([end, o.endereco && o.endereco.complemento, o.endereco && o.endereco.referencia].filter(Boolean).join(' · ')) + '</small></p>' +
+        '<p class="pd-cli">' + esc(o.cliente_nome || '') + (tel ? ' · <a href="https://wa.me/' + telWa + '" target="_blank" rel="noopener">' + esc(tel.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3')) + '</a>' : '') + '</p>' +
+        (o.observacao ? '<p class="pd-obs">“' + esc(o.observacao) + '”</p>' : '') +
+        '<footer><span>' + (o.pago ? 'Já pago' : 'Cobrar na entrega: ' + PAG[o.pagamento]) + (o.troco_para && !o.pago ? ' · troco para ' + brl(o.troco_para) : '') + '</span><b>' + (o.pago ? '' : brl(o.total)) + '</b></footer>' +
+        '<div class="pd-acoes">' + acoes + (minha ? '<a class="pn-link" href="' + mapa + '" target="_blank" rel="noopener">Abrir no mapa</a>' : '') + '</div></article>';
+    };
+    return '<div class="pn-kpis"><div class="pn-kpi"><small>Com você</small><strong>' + E.minhas.length + '</strong></div><div class="pn-kpi"><small>Disponíveis</small><strong>' + E.livres.length + '</strong></div><div class="pn-kpi"><small>Entregues hoje</small><strong>' + E.feitas_hoje + '</strong></div></div>' +
+      '<h3 class="pn-sub">Com você</h3>' + (E.minhas.length ? '<div class="pd-grade">' + E.minhas.map(function (o) { return card(o, true); }).join('') + '</div>' : '<p class="em">Nenhuma entrega com você agora.</p>') +
+      '<h3 class="pn-sub">Disponíveis para pegar</h3>' + (E.livres.length ? '<div class="pd-grade">' + E.livres.map(function (o) { return card(o, false); }).join('') + '</div>' : '<p class="em">Nenhuma entrega esperando. A lista atualiza sozinha.</p>');
+  }
+
+  async function acaoEntrega(acao, id, btn) {
+    var cod = null;
+    if (acao === 'entregar') {
+      var c = S.root.querySelector('[data-pn-cod="' + id + '"]');
+      cod = (c && c.value || '').replace(/\D/g, '');
+      if (cod.length !== 4) return aviso('Digite o código de 4 números que o cliente tem.', true);
+    }
+    btn.disabled = true;
+    var r = await S.sb.rpc('brands_entregador_acao', { p_pedido: id, p_acao: acao, p_codigo: cod });
+    btn.disabled = false;
+    if (r.error) { aviso(erroTxt(r.error), true); return carregarEntregas(); }
+    aviso({ pegar: 'Entrega separada para você.', soltar: 'Entrega devolvida para a lista.', sair: 'Boa entrega! O cliente vê que o pedido saiu.', entregar: 'Entrega confirmada.' }[acao]);
+    carregarEntregas();
   }
 
   /* ---------- PEDIDOS ---------- */
@@ -230,6 +299,7 @@
 
   async function vigiarPedidos() {
     if (!S.root || !S.sb) return;
+    if (entregador()) { if (!S.edit) carregarEntregas(); return; }
     var r = await S.sb.rpc('brands_painel_pedidos', { p_filtro: 'andamento' });
     if (r.error || !S.root) return;
     var pend = (r.data || []).filter(function (o) { return o.status === 'pendente'; }).length;
@@ -256,6 +326,7 @@
 
   function pedidos() {
     if (!S.ped) { carregarPedidos(); return '<p class="sm">Carregando pedidos...</p>'; }
+    if (!S.entregadores) { S.entregadores = []; S.sb.rpc('brands_lista_entregadores').then(function (r) { if (!r.error && (r.data || []).length) { S.entregadores = r.data; var c = S.root && S.root.querySelector('.pn-corpo'); if (c && S.sec === 'pedidos' && !S.edit) c.innerHTML = corpo(); } }); }
     if (!S.ped.length) return '<p class="em">Nenhum pedido aqui.</p>';
     return '<div class="pd-grade">' + S.ped.map(function (o) {
       var tel = String(o.cliente_telefone || '').replace(/\D/g, ''), telWa = tel.length <= 11 ? '55' + tel : tel;
@@ -275,15 +346,29 @@
       if (o.status === 'pronto') acoes = bt('concluido', 'Cliente retirou');
       if (o.status === 'saiu') acoes = bt('concluido', 'Entregue');
       if (['pendente', 'confirmado', 'pronto', 'saiu'].indexOf(o.status) >= 0) acoes += '<button type="button" class="pn-link perigo" data-pn-ped="' + o.id + '" data-st="cancelado">' + (S.confirma === 'ped:' + o.id ? 'Confirmar cancelamento' : 'Cancelar') + '</button>';
+      var ent = o.tipo === 'entrega' && ['confirmado', 'saiu'].indexOf(o.status) >= 0
+        ? (S.entregadores.length ? '<div class="pd-ent"><select class="in" data-pn-entsel="' + o.id + '" aria-label="Entregador do pedido ' + o.numero + '"><option value="">Sem entregador</option>' + S.entregadores.map(function (e) { return '<option value="' + e.id + '"' + (o.entregador_id === e.id ? ' selected' : '') + '>' + esc(e.nome) + '</option>'; }).join('') + '</select><button type="button" class="chip" data-pn-entregador="' + o.id + '">Salvar</button></div>'
+          : (o.entregador ? '<p class="sm">Entregador: ' + esc(o.entregador) + '</p>' : ''))
+        : (o.entregador ? '<p class="sm">Entregador: ' + esc(o.entregador) + '</p>' : '');
       return '<article class="pd-card st-' + esc(o.status) + '"><header><div><b>#' + esc(o.numero) + '</b><small>' + horaBR(o.created_at) + '</small></div><span class="pd-st">' + esc(rotulo(o)) + '</span></header>' +
         '<p class="pd-cli">' + esc(o.cliente_nome || '') + (tel ? ' · <a href="https://wa.me/' + telWa + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">' + esc(tel.replace(/^(\d{2})(\d+)(\d{4})$/, '($1) $2-$3')) + '</a>' : '') + '</p>' +
         '<p class="pd-onde">' + onde + '</p>' +
         '<ul>' + (o.itens || []).map(function (i) { return '<li><span>' + i.qtd + '× ' + esc(i.nome) + ' <small>' + esc([i.ref, 'Tam. ' + i.tamanho].filter(Boolean).join(' · ')) + '</small></span><b>' + brl(i.preco * i.qtd) + '</b></li>'; }).join('') + '</ul>' +
         (o.observacao ? '<p class="pd-obs">“' + esc(o.observacao) + '”</p>' : '') +
         '<footer><span>' + PAG[o.pagamento] + (o.pago_em && o.pagamento === 'pix' ? ' · pago' : '') + (o.troco_para ? ' · troco para ' + brl(o.troco_para) : '') + (Number(o.taxa_entrega) ? ' · entrega ' + brl(o.taxa_entrega) : '') + '</span><b>' + brl(o.total) + '</b></footer>' +
-        (o.status === 'cancelado' && o.cancelado_motivo ? '<p class="sm">' + esc(o.cancelado_motivo) + '</p>' : '') +
+        (o.status === 'cancelado' && o.cancelado_motivo ? '<p class="sm">' + esc(o.cancelado_motivo) + '</p>' : '') + ent +
         (acoes ? '<div class="pd-acoes">' + acoes + '</div>' : '') + '</article>';
     }).join('') + '</div>';
+  }
+
+  async function escolherEntregador(id, btn) {
+    var sel = S.root.querySelector('[data-pn-entsel="' + id + '"]');
+    btn.disabled = true;
+    var r = await S.sb.rpc('brands_pedido_entregador', { p_pedido: id, p_entregador: sel && sel.value ? sel.value : null });
+    btn.disabled = false;
+    if (r.error) return aviso(erroTxt(r.error), true);
+    aviso(sel && sel.value ? 'Entregador escolhido. A entrega aparece no painel dele.' : 'Entregador removido do pedido.');
+    carregarPedidos();
   }
 
   async function mudarPedido(id, st, btn) {
@@ -734,12 +819,12 @@
     if (!S.equipe) { carregarEquipe(); return '<p class="sm">Carregando contas...</p>'; }
     var q = S.qe.trim().toLowerCase();
     var l = S.equipe.filter(function (u) { return !q || ((u.full_name || '') + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase().indexOf(q) >= 0; });
-    var equipeN = S.equipe.filter(function (u) { return u.role === 'admin' || u.role === 'vendedor'; }).length;
-    return '<p class="sm">' + equipeN + ' pessoas na equipe e ' + (S.equipe.length - equipeN) + ' clientes. O vendedor cuida de produtos, preços, estoque e coleções; o administrador também mexe no início do site, horários e equipe.</p>' +
+    var equipeN = S.equipe.filter(function (u) { return u.role === 'admin' || u.role === 'vendedor' || u.role === 'entregador'; }).length;
+    return '<p class="sm">' + equipeN + ' pessoas na equipe e ' + (S.equipe.length - equipeN) + ' clientes. O vendedor cuida de produtos, preços, estoque, coleções e pedidos; o entregador só vê as entregas; o administrador mexe em tudo.</p>' +
       '<div class="pn-barra"><input class="in" type="search" placeholder="Buscar por nome, e-mail ou telefone" value="' + esc(S.qe) + '" data-pn-busca="qe" aria-label="Buscar contas"></div>' +
       '<div class="pn-lista">' + l.slice(0, 80).map(function (u) {
         var eu = u.id === S.uid;
-        var ops = ['customer', 'vendedor', 'admin'].concat(u.role === 'entregador' ? ['entregador'] : []);
+        var ops = ['customer', 'vendedor', 'entregador', 'admin'];
         return '<div class="pn-user' + (u.ativo ? '' : ' off') + '"><span class="pn-pi"><b>' + esc(u.full_name || 'Sem nome') + (eu ? ' (você)' : '') + '</b><small>' + esc([u.email, u.phone].filter(Boolean).join(' · ')) + '</small></span>' +
           (eu ? '<span class="pn-tag">' + PAPEIS[u.role] + '</span>' :
             '<select class="in" data-pn-papel="' + u.id + '" aria-label="Perfil de ' + esc(u.full_name || u.email) + '">' + ops.map(function (p) { return '<option value="' + p + '"' + (u.role === p ? ' selected' : '') + '>' + PAPEIS[p] + '</option>'; }).join('') + '</select>' +
@@ -787,7 +872,7 @@
       var b = e.target.closest('button');
       if (!b || !el.contains(b)) return;
       var D = b.dataset;
-      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; S.trocou = true; if (S.sec === 'equipe') S.equipe = null; if (S.sec === 'pedidos') S.ped = null; return render(); }
+      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; S.trocou = true; if (S.sec === 'equipe') S.equipe = null; if (S.sec === 'pedidos') { S.ped = null; S.entregadores = null; } if (S.sec === 'resumo') S.resumo = null; if (S.sec === 'entregas') S.ent = null; return render(); }
       if (D.pnEdita) { S.sec = 'produtos'; return editarProduto(D.pnEdita); }
       if (D.pnCol) return editarColecao(D.pnCol);
       if (D.pnTira) { setK(S.edit.obj, D.pnTira, ''); return render(); }
@@ -797,6 +882,8 @@
       if (D.pnAddpeca) return addPeca(+D.pnAddpeca);
       if (D.pnTiraesp) { S.edit.obj.esp.splice(+D.pnTiraesp, 1); return render(); }
       if (D.pnPf) { S.pf = D.pnPf; S.ped = null; return render(); }
+      if (D.pnEnt) return acaoEntrega(D.pnEnt, D.id, b);
+      if (D.pnEntregador !== undefined) return escolherEntregador(D.pnEntregador, b);
       if (D.pnPed) return mudarPedido(D.pnPed, D.st, b);
       if (D.pnBsalva) return bairroAcao('salva', D.pnBsalva);
       if (D.pnBativa) return bairroAcao('ativa', D.pnBativa);
@@ -807,7 +894,7 @@
       if (D.pnSalvapapel) return salvarPapel(D.pnSalvapapel);
       if (D.pnAtiva) return ativarConta(D.pnAtiva);
       switch (D.pn) {
-        case 'recarregar': S.edit = null; S.equipe = null; return carregar();
+        case 'recarregar': S.edit = null; S.equipe = null; if (entregador()) { S.ent = null; return render(); } return carregar();
         case 'voltar': S.edit = null; S.confirma = null; S.trocou = true; return render();
         case 'desfazer': S.edit = null; return render();
         case 'novo-produto': S.sec = 'produtos'; return editarProduto(null);
@@ -883,4 +970,6 @@
   }
 
   window.BrandsPainel = { abrir: abrir, montado: montado };
+  /* o painel carrega depois do resto do site: se a pessoa já está em Minha conta > Painel, abre agora */
+  try { if (typeof racc === 'function' && !document.getElementById('p-conta').hidden) racc(); } catch (e) { }
 })();

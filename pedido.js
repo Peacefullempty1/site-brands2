@@ -260,7 +260,8 @@
         sbClient.from('orders').select('*').eq('id', id).maybeSingle(),
         sbClient.from('order_items').select('*').eq('order_id', id),
         sbClient.from('order_events').select('*').eq('order_id', id).order('created_at'),
-        CFG ? Promise.resolve({ data: CFG }) : sbClient.rpc('brands_checkout_config')
+        CFG ? Promise.resolve({ data: CFG }) : sbClient.rpc('brands_checkout_config'),
+        sbClient.rpc('brands_entregador_do_pedido', { p_pedido: id })
       ]);
       if (location.hash.indexOf('#pedido/' + id) !== 0) { clearInterval(VIGIA); return; }
       var o = res[0].data, itens = res[1].data || [], ev = res[2].error ? [] : (res[2].data || []), c = res[3].data || {};
@@ -281,9 +282,14 @@
         : '<div class="pdc-box"><small>Entrega · ' + esc(o.bairro || '') + '</small><b>' + esc(o.endereco ? o.endereco.rua + ', ' + o.endereco.numero : '') + '</b>' + (o.endereco && (o.endereco.complemento || o.endereco.referencia) ? '<p>' + esc([o.endereco.complemento, o.endereco.referencia].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>';
       var resumoTxt = 'Olá! Sobre o meu pedido #' + o.numero + ' no site da Brands:\n' + itens.map(function (i) { return i.quantity + 'x ' + i.product_name + ' (' + i.size + ')'; }).join('\n') + '\nTotal: ' + Rm(o.total);
       var ehDono = o.user_id === sbUser.id;
+      var ent = res[4] && !res[4].error && res[4].data ? res[4].data : null;
+      var codigo = o.tipo === 'entrega' && o.status === 'saiu' && o.codigo_entrega
+        ? '<div class="pdc-codigo"><small>Código de entrega</small><p aria-label="Código ' + esc(o.codigo_entrega.split('').join(' ')) + '">' + esc(o.codigo_entrega) + '</p><span>Informe este código ao entregador só quando receber o pedido.</span></div>' : '';
+      var quemLeva = ent && ent.nome && o.tipo === 'entrega' && ['confirmado', 'saiu', 'concluido'].indexOf(o.status) >= 0
+        ? '<div class="pdc-box"><small>' + (o.status === 'concluido' ? 'Quem entregou' : 'Seu entregador') + '</small><b>' + esc(ent.nome) + '</b></div>' : '';
       el.innerHTML = '<div class="pdc-topo"><a class="pdc-voltar" href="#conta" data-ck-meus>' + ICON.voltar + ' Meus pedidos</a>' +
         '<p class="conta-eye">Acompanhe seu pedido</p><h1>Pedido #' + esc(o.numero) + '</h1><p class="sm">' + dataHora(o.created_at) + ' · ' + (o.tipo === 'retirada' ? 'Buscar na loja' : 'Entrega') + ' · <span class="mp-st st-' + esc(o.status) + '">' + esc(ROTULO(o)) + '</span></p></div>' +
-        '<div class="pdc-grid"><div class="pdc-esq">' + linha + onde +
+        '<div class="pdc-grid"><div class="pdc-esq">' + linha + codigo + onde + quemLeva +
         (o.status === 'pendente' && o.pagamento === 'pix' && c.pix_chave ? blocoPix(c.pix_chave, c.pix_nome, o.numero, o.total, c.whatsapp) : '') +
         (o.pagamento === 'pix' && o.pago_em ? '<p class="pdc-ok">Pagamento PIX confirmado pela loja.</p>' : '') +
         (o.observacao ? '<div class="pdc-box"><small>Sua observação</small><p>' + esc(o.observacao) + '</p></div>' : '') +
