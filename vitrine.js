@@ -48,6 +48,8 @@
     var s = lista[i], t = TEMAS[s.theme] || TEMAS.escuro, st = box.style;
     st.setProperty('--vt-ink', t.ink); st.setProperty('--vt-soft', t.soft);
     st.setProperty('--vt-chip', t.chip); st.setProperty('--vt-chip-ink', t.chipInk);
+    /* o cabeçalho transparente muda de cor junto: texto escuro sobre fundo claro */
+    var cab = document.querySelector('.pill-wrap'); if (cab) cab.classList.toggle('sobre-claro', s.theme === 'claro');
     $('vtNome').textContent = s.name;
     $('vtDesc').textContent = s.description || '';
     $('vtDesc').hidden = !s.description;

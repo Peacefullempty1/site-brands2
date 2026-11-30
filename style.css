@@ -2972,42 +2972,35 @@ body:has(.pill-wrap.hide) .tabbar {
 
 /* Cabeçalho transparente sobre o vídeo da tela inicial (classe "over" colocada pelo app.js).
    Logotipo, links e ícones ficam SEMPRE visíveis, em branco.
-   Ao passar o mouse (ou navegar com o teclado), ao rolar a página e nas demais páginas,
-   a barra branca e a faixa de avisos voltam. */
-.pill-wrap.over:not(:hover):not(:focus-within) .topstrip {
-  max-height: 0;
-  opacity: 0;
-  padding-top: 0;
-  padding-bottom: 0
-}
-
-.pill-wrap.over:not(:hover):not(:focus-within) .pill {
+   A faixa marrom de avisos fica sempre visível. A barra branca só aparece depois que a
+   página passa do topo (fora da vitrine) e nas demais páginas, onde o fundo é claro. */
+.pill-wrap.over .pill {
   background: transparent;
   border-bottom-color: transparent
 }
 
-.pill-wrap.over:not(:hover):not(:focus-within) .logo,
-.pill-wrap.over:not(:hover):not(:focus-within) .pn a,
-.pill-wrap.over:not(:hover):not(:focus-within) .ic,
-.pill-wrap.over:not(:hover):not(:focus-within) .mb {
+.pill-wrap.over .logo,
+.pill-wrap.over .pn a,
+.pill-wrap.over .ic,
+.pill-wrap.over .mb {
   color: #fff;
   text-shadow: 0 1px 14px rgba(0, 0, 0, .3)
 }
 
-.pill-wrap.over:not(:hover):not(:focus-within) .ic svg {
+.pill-wrap.over .ic svg {
   filter: drop-shadow(0 1px 6px rgba(0, 0, 0, .35))
 }
 
-.pill-wrap.over:not(:hover):not(:focus-within) .pn a[aria-current] {
+.pill-wrap.over .pn a[aria-current] {
   box-shadow: inset 0 -1px 0 #fff
 }
 
-.pill-wrap.over:not(:hover):not(:focus-within) .pill .mb::before,
-.pill-wrap.over:not(:hover):not(:focus-within) .pill .mb::after {
+.pill-wrap.over .pill .mb::before,
+.pill-wrap.over .pill .mb::after {
   background: #fff
 }
 
-.pill-wrap.over:not(:hover):not(:focus-within) .pill .mb::before {
+.pill-wrap.over .pill .mb::before {
   box-shadow: 0 7px 0 #fff
 }
 

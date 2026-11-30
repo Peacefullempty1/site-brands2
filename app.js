@@ -318,7 +318,9 @@ function hdrState() {
   const w = document.querySelector('.pill-wrap'), home = document.getElementById('p-home');
   if (!w || !home) return;
   const busy = document.body.classList.contains('lock') || document.getElementById('sb').classList.contains('on');
-  w.classList.toggle('over', !home.hidden && !busy && scrollY < 40);
+  /* transparente enquanto o topo da página (vitrine ou vídeo) está atrás do cabeçalho */
+  const topo = document.querySelector('.vhero'), limite = Math.max(40, (topo ? topo.offsetHeight : 0) - 130);
+  w.classList.toggle('over', !home.hidden && !busy && scrollY < limite);
 }
 
 mt.onclick = () => {

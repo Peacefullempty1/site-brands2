@@ -79,3 +79,10 @@
   @keyframes vt-fadeIn { from { opacity: 0 } to { opacity: 1 } }
 }
 .vt [hidden] { display: none !important }
+
+/* cabeçalho transparente sobre uma peça de fundo claro: letras escuras */
+.pill-wrap.over.sobre-claro .logo, .pill-wrap.over.sobre-claro .pn a, .pill-wrap.over.sobre-claro .ic, .pill-wrap.over.sobre-claro .mb { color: #1e1a16; text-shadow: none }
+.pill-wrap.over.sobre-claro .ic svg { filter: none }
+.pill-wrap.over.sobre-claro .pn a[aria-current] { box-shadow: inset 0 -1px 0 #1e1a16 }
+.pill-wrap.over.sobre-claro .pill .mb::before, .pill-wrap.over.sobre-claro .pill .mb::after { background: #1e1a16 }
+.pill-wrap.over.sobre-claro .pill .mb::before { box-shadow: 0 7px 0 #1e1a16 }
