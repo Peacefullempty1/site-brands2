@@ -44,6 +44,8 @@ const WA = SITE.whatsapp || '5547991404861', IMG = {
   "logo": "assets/logo.png"
 };
 
+/* fotos fixas trocadas no painel (Textos e fotos) */
+Object.keys(SITE.fotos || {}).forEach(k => { if (SITE.fotos[k] && IMG[k]) IMG[k] = SITE.fotos[k]; });
 document.documentElement.style.setProperty('--tex', 'url(' + IMG.tex + ')');
 
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -117,10 +119,19 @@ const P = [
   ['linen_f', 'Camisa listrada', 'Feminino']
 ];
 
-document.getElementById('trk').innerHTML = P.map(p => `<article class="pc"><img data-img="${p[0]}" alt="${p[1]}"><div class="pr2"><b>${p[1]}</b><span>${p[2]}</span></div><a class="link" data-wa="Olá! Quero saber sobre: ${p[1]} (${p[2]})." target="_blank" rel="noopener">Perguntar no WhatsApp</a></article>`).join('');
+/* "Novidades da semana" da página inicial: montada mais abaixo com as peças de verdade (destaques do painel) */
+document.getElementById('trk').innerHTML = P.map(p => `<article class="pc"><img data-img="${p[0]}" alt="${p[1]}"><div class="pr2"><b>${p[1]}</b><span>${p[2]}</span></div></article>`).join('');
 
 const rows = a => a.map(r => `<div class="pr"><span>${r[0]}</span><i></i><span>R$</span><b>${r[1]}</b></div>`).join('');
 
+/* campanha da semana: do painel (Textos e fotos); sem nada lá, fica a que estava no site */
+if (SITE.campanha && SITE.campanha.titulo) {
+  const e1 = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cp = SITE.campanha, lin = t => String(t || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(l => l[0]);
+  CAMP.t = e1(cp.titulo); CAMP.s = e1(cp.subtitulo || ''); CAMP.n = e1(cp.nota || '');
+  CAMP.m = lin(cp.masculino).map(l => [e1(l[0]), e1(l[1] || '')]);
+  CAMP.f = lin(cp.feminino).map(l => [e1(l[0]), e1(l[1] || '')]);
+}
 $$('#camp').forEach(e => e.innerHTML = `<div style="grid-column:1/-1"><h2>${CAMP.t}</h2><p>${CAMP.s}</p></div><div><h3>Masculino</h3>${rows(CAMP.m)}</div><div><h3>Feminino</h3>${rows(CAMP.f)}</div><p style="grid-column:1/-1;font-size:.9rem;color:var(--muted)">${CAMP.n}</p>`);
 
 $$('[data-img]').forEach(i => i.src = IMG[i.dataset.img]);
@@ -470,6 +481,7 @@ function catalogoDasColecoes() {
         n: pc.nome,
         ref: pc.codigo,
         desc: pc.descricao || '',
+        dest: !!pc.destaque,
         g: gen === 'f' ? 'Feminino' : gen === 'm' ? 'Masculino' : gen === 'u' ? 'Unissex' : (FEM.test(pc.nome) ? 'Feminino' : 'Masculino'),
         c: pc.categoria || plural(pc.nome),
         o: c.nome || 'Brands',
@@ -634,7 +646,7 @@ function abrirPeca(id) {
       ? `<div class="pj-tams">${tams.map(x => `<button class="${pj._st.s === x ? 'on' : ''}" data-pj="tam" data-v="${esc(x)}" aria-pressed="${pj._st.s === x}">${esc(x)}</button>`).join('')}</div>`
       : '<p class="sm">Tamanho a confirmar com a loja.</p>'}
         <p class="pj-erro" role="alert"></p></div>
-      <div class="pj-bloco"><h3>Como receber</h3><p class="sm">Reserve para buscar na loja (R. Mário Lobo, 131, Centro) ou receba em casa. Pague com PIX, cartão ou dinheiro.</p></div>
+      <div class="pj-bloco"><h3>Como receber</h3><p class="sm">Reserve para buscar na loja (${esc(SITE.address || 'R. Mário Lobo, 131, Centro')}) ou receba em casa. Pague com PIX, cartão ou dinheiro.</p></div>
     </div>
     <div class="pj-pe"><div class="pj-linha"><div class="pj-qtd"><button data-pj="menos" aria-label="Menos uma">−</button><span class="pj-q" aria-live="polite">1</span><button data-pj="mais" aria-label="Mais uma">+</button></div>
       <button class="btn ghost pj-add" data-pj="add">Adicionar à sacola</button></div>
@@ -1434,6 +1446,17 @@ async function doLogout() {
    PERFIL NO BANCO SUPABASE
 ========================================== */
 
+/* ícone de perfil no topo: com login, mostra a inicial da pessoa (como a foto na Pão na Chapa) */
+let perfilSvg = null;
+function marcaPerfil() {
+  const a = document.querySelector('.ic-perfil');
+  if (!a) return;
+  if (perfilSvg === null) perfilSvg = a.innerHTML;
+  const u = currentProfile();
+  a.innerHTML = u ? `<span class="ic-av">${esc((u.n || '?').trim().charAt(0).toUpperCase())}</span>` : perfilSvg;
+  a.setAttribute('aria-label', u ? 'Minha conta (' + u.n + ')' : 'Minha conta');
+}
+
 async function refreshAuthState(session) {
   sbSession = session || null;
   sbUser = session?.user || null;
@@ -1465,6 +1488,7 @@ async function refreshAuthState(session) {
     me = {};
   }
 
+  marcaPerfil();
   if (!$('#p-conta').hidden) racc();
   if (!$('#p-pedido').hidden && window.BrandsPedido) window.BrandsPedido.detalhe(decodeURIComponent(location.hash.slice(8)), $('#pdbox'));
 
@@ -1598,6 +1622,14 @@ if (sbClient) {
 ========================================== */
 
 $('#catrow').innerHTML = CAT.map(catb).join('');
+
+/* Novidades da semana (início): peças marcadas como Destaque no painel; sem destaques, as mais novas */
+{
+  const lista = (PR.some(p => p.dest) ? PR.filter(p => p.dest) : [...PR].sort((a, b) => b.d - a.d)).slice(0, 10);
+  if (lista.length) {
+    document.getElementById('trk').innerHTML = lista.map(p => `<article class="pc"><button class="pc-ver" data-ver="${p.id}" aria-label="Ver ${esc(p.n)}"><img src="${esc(IMG[p.i])}" alt="${esc(p.n)}" loading="lazy"></button><div class="pr2"><b>${esc(p.n)}</b><span>${p.pd > p.p ? `<s>${Rm(p.pd)}</s> ` : ''}${Rm(p.p)}</span></div><button class="link pc-link" data-ver="${p.id}">Ver peça</button></article>`).join('');
+  }
+}
 $('#tcart').onclick = abrirSacola;
 
 applyCfg();

@@ -5,7 +5,7 @@
    - Se o banco não responder em alguns segundos, o site abre com o collections.js (o catálogo fixo).
    Depois disso carrega colecoes.js e app.js. */
 (function () {
-  var V = '7';
+  var V = '8';
   var CFG = window.BRANDS_CONFIG || {};
   var ESPERA = 5000;
   var feito = false;
@@ -101,8 +101,49 @@
     return true;
   }
 
+  /* textos originais do site (o painel mostra como sugestão e usa quando o campo fica vazio) */
+  var PADRAO = window.BRANDS_TEXTOS_PADRAO = {};
+  document.querySelectorAll('[data-txt]').forEach(function (e) {
+    PADRAO[e.dataset.txt] = { texto: e.textContent.replace(/\s+/g, ' ').trim(), pagina: e.dataset.txtRot || '' };
+  });
+
   /* textos e vídeo do início que estão no HTML */
   function aplicaTela(conf) {
+    /* textos trocados no painel (Textos e fotos) */
+    var tx = conf.textos || {};
+    Object.keys(tx).forEach(function (k) {
+      var v = String(tx[k] || '').trim();
+      if (!v) return;
+      document.querySelectorAll('[data-txt="' + k + '"]').forEach(function (e) { e.textContent = v; });
+    });
+    /* faixa que passa na página inicial */
+    if (conf.faixa_rolante) {
+      var fr = conf.faixa_rolante.split('✦').map(function (t) { return t.trim(); }).filter(Boolean);
+      var mq = document.querySelector('.mq > div');
+      if (mq && fr.length) {
+        mq.textContent = '';
+        for (var r = 0; r < Math.max(2, Math.ceil(12 / fr.length)); r++) fr.forEach(function (t) {
+          var sp = document.createElement('span'); sp.textContent = t; mq.appendChild(sp);
+          var i = document.createElement('i'); i.textContent = '✦'; mq.appendChild(i);
+        });
+      }
+    }
+    /* Instagram e TikTok */
+    if (conf.instagram) document.querySelectorAll('a[href*="instagram.com/"]').forEach(function (a) { a.href = 'https://www.instagram.com/' + conf.instagram.replace(/^@/, '') + '/'; });
+    if (conf.tiktok) document.querySelectorAll('a[href*="tiktok.com/"]').forEach(function (a) { a.href = 'https://www.tiktok.com/@' + conf.tiktok.replace(/^@/, ''); });
+    /* vídeos de Masculino e Feminino da página inicial seguem os do painel (Início do site) */
+    var ch = conf.category_heroes || {};
+    document.querySelectorAll('.duo-t').forEach(function (a) {
+      var k = (a.getAttribute('href') || '').slice(1), h = ch[k];
+      if (!h) return;
+      var img = a.querySelector('img'), v = a.querySelector('video'), so = v && v.querySelector('source');
+      if (h.poster && img) img.src = h.poster;
+      if (h.poster && v) v.poster = h.poster;
+      if (h.video && so && so.getAttribute('src') !== h.video) { so.src = h.video; v.load(); }
+    });
+    /* faixa do topo: vazia no painel = some (como o aviso da Pão na Chapa) */
+    var faixaTopo = document.querySelector('.topstrip');
+    if (faixaTopo && 'top_strip' in conf && !String(conf.top_strip || '').trim()) { faixaTopo.hidden = true; document.documentElement.classList.add('sem-faixa'); }
     if (conf.top_strip) {
       var faixa = document.querySelector('.topstrip');
       if (faixa) {

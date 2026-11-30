@@ -13,9 +13,9 @@
   /* linha pequena acima do título de cada seção */
   var CHAMADA = {
     resumo: 'Últimos 30 dias', entregas: 'Atualiza sozinho', pedidos: 'Atualiza sozinho', entrega: 'Bairros, reserva e PIX', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
-    categorias: 'Tipos de peça', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
+    categorias: 'Tipos de peça', textos: 'Tudo o que está escrito no site', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
   };
-  var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['entrega', 'Entrega e pagamento'], ['equipe', 'Equipe']];
+  var SECOES_ADMIN = [['inicio', 'Início do site'], ['textos', 'Textos e fotos'], ['loja', 'Loja e horários'], ['entrega', 'Entrega e pagamento'], ['equipe', 'Equipe']];
   var PAPEIS = { customer: 'Cliente', vendedor: 'Vendedor', entregador: 'Entregador', admin: 'Administrador' };
   var DIAS = [[1, 'Segunda'], [2, 'Terça'], [3, 'Quarta'], [4, 'Quinta'], [5, 'Sexta'], [6, 'Sábado'], [0, 'Domingo']];
   var FOCOS = [['50% 15%', 'Topo'], ['50% 50%', 'Centro'], ['50% 85%', 'Base']];
@@ -141,6 +141,7 @@
       case 'categorias': return categorias();
       case 'inicio': return admin() ? inicio() : '';
       case 'loja': return admin() ? loja() : '';
+      case 'textos': return admin() ? textos() : '';
       case 'equipe': return admin() ? equipe() : '';
       default: return resumo();
     }
@@ -336,7 +337,7 @@
       var msg = {
         pendente: o.pagamento === 'pix' ? 'Olá, ' + o.cliente_nome + '! Recebemos seu pedido #' + o.numero + ' na Brands. Assim que o comprovante do PIX chegar, separamos tudo.' : 'Olá, ' + o.cliente_nome + '! Recebemos seu pedido #' + o.numero + ' na Brands e já vamos separar.',
         confirmado: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' na Brands está confirmado.',
-        pronto: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' está pronto para retirar na Brands (R. Mário Lobo, 131, Loja 3).',
+        pronto: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' está pronto para retirar na Brands (' + ((S.d.conf && S.d.conf.address) || 'R. Mário Lobo, 131, Loja 3') + ').',
         saiu: 'Olá, ' + o.cliente_nome + '! Seu pedido #' + o.numero + ' da Brands saiu para entrega.'
       }[o.status] || 'Olá, ' + o.cliente_nome + '! Sobre o seu pedido #' + o.numero + ' na Brands:';
       var bt = function (st, txt, cls) { return '<button type="button" class="btn ' + (cls || 'red') + '" data-pn-ped="' + o.id + '" data-st="' + st + '">' + txt + '</button>'; };
@@ -520,7 +521,7 @@
       '<h4>Estoque por tamanho</h4><div id="pn-estoque">' + gradeEstoque(o) + '</div>' +
       '<label class="fl">Descrição (opcional)<textarea class="in" rows="3" maxlength="1200" data-k="description">' + esc(o.description) + '</textarea></label>' +
       '<div class="pn-checks"><label><input type="checkbox" data-k="active"' + (o.active ? ' checked' : '') + '> À venda no site</label>' +
-      '<label><input type="checkbox" data-k="featured"' + (o.featured ? ' checked' : '') + '> Destaque</label></div>' +
+      '<label><input type="checkbox" data-k="featured"' + (o.featured ? ' checked' : '') + '> Destaque (aparece em Novidades da semana, na página inicial)</label></div>' +
       '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-produto">' + (novo ? 'Cadastrar produto' : 'Salvar alterações') + '</button>' +
       '<button type="button" class="btn ghost" data-pn="voltar">Cancelar</button>' +
       (novo ? '' : '<button type="button" class="pn-link perigo" data-pn="excluir-produto">' + (S.confirma === 'produto' ? 'Clique de novo para excluir' : 'Excluir produto') + '</button>') +
@@ -752,6 +753,63 @@
     aviso('Início do site salvo. Atualize a página do site para ver.');
   }
 
+  /* ---------- TEXTOS E FOTOS (admin) ---------- */
+  /* fotos fixas do site (as chaves são as mesmas do app.js) */
+  var FOTOS = [['couple', 'Novidades (banner) e categoria Novidades'], ['sand', 'Início (foto do meio) e Cashback'], ['linen_f', 'Início (foto da esquerda)'], ['linen_m', 'Início (foto da direita)'],
+    ['brown_m', 'Bastidores: Por trás da foto'], ['bandana', 'Bastidores: Influencers'], ['satin', 'Bastidores: Canais'], ['denim', 'Looks: jeans'], ['jungle_m', 'Looks: camisa clara'], ['tee_m', 'Looks: verão'], ['tex', 'Textura de fundo']];
+
+  function textos() {
+    if (!S.edit || S.edit.tipo !== 'textos') {
+      var c = S.d.conf, cp = c.campanha || {};
+      S.edit = { tipo: 'textos', obj: { t: Object.assign({}, c.textos || {}), fotos: Object.assign({}, c.fotos || {}), faixa_rolante: c.faixa_rolante || '',
+        campanha: { titulo: cp.titulo || '', subtitulo: cp.subtitulo || '', nota: cp.nota || '', masculino: cp.masculino || '', feminino: cp.feminino || '' } }, q: '' };
+    }
+    var o = S.edit.obj, P = window.BRANDS_TEXTOS_PADRAO || {}, q = (S.edit.q || '').toLowerCase();
+    var grupos = {};
+    Object.keys(P).forEach(function (k) {
+      var d = P[k];
+      if (q && (d.texto + ' ' + (o.t[k] || '') + ' ' + d.pagina).toLowerCase().indexOf(q) < 0) return;
+      (grupos[d.pagina] = grupos[d.pagina] || []).push(k);
+    });
+    var campo = function (k) {
+      var d = P[k], longo = d.texto.length > 60;
+      return '<label class="fl pn-txt">' + esc(d.texto.length > 70 ? d.texto.slice(0, 70) + '…' : d.texto) +
+        (longo ? '<textarea class="in" rows="2" data-k="t.' + k + '" placeholder="' + esc(d.texto) + '">' + esc(o.t[k] || '') + '</textarea>'
+          : '<input class="in" data-k="t.' + k + '" placeholder="' + esc(d.texto) + '" value="' + esc(o.t[k] || '') + '">') + '</label>';
+    };
+    var temTextos = Object.keys(P).length;
+    return '<p class="sm">Escreva só o que quiser trocar. Campo vazio = continua o texto atual (aparece em cinza). Depois clique em Salvar e atualize o site.</p>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-textos">Salvar textos e fotos</button><button type="button" class="btn ghost" data-pn="desfazer">Desfazer alterações</button></div>' +
+      '<section class="pn-bloco"><h3>Campanha da semana</h3><p class="sm">Aparece na página Novidades. Uma peça por linha, no formato <b>Nome | preço</b> (ex.: Camisetas nacionais | 49,99). Sem título, fica a campanha que já estava no site.</p>' +
+      '<div class="g2"><label class="fl">Título<input class="in" data-k="campanha.titulo" maxlength="80" value="' + esc(o.campanha.titulo) + '"></label>' +
+      '<label class="fl">Linha de baixo (datas, condições)<input class="in" data-k="campanha.subtitulo" maxlength="120" value="' + esc(o.campanha.subtitulo) + '"></label>' +
+      '<label class="fl">Masculino<textarea class="in" rows="5" data-k="campanha.masculino">' + esc(o.campanha.masculino) + '</textarea></label>' +
+      '<label class="fl">Feminino<textarea class="in" rows="5" data-k="campanha.feminino">' + esc(o.campanha.feminino) + '</textarea></label></div>' +
+      '<label class="fl">Observação (letra pequena)<input class="in" data-k="campanha.nota" maxlength="160" value="' + esc(o.campanha.nota) + '"></label></section>' +
+      '<section class="pn-bloco"><h3>Faixa que passa na página inicial</h3><label class="fl">Frases separadas por ✦ (vazio = as frases atuais)<input class="in" data-k="faixa_rolante" maxlength="200" value="' + esc(o.faixa_rolante) + '" placeholder="Novidades toda semana ✦ Cashback de 15% na próxima compra ✦ Moda de marca com preço de outlet"></label></section>' +
+      '<section class="pn-bloco"><h3>Fotos do site</h3><p class="sm">Fotos fixas das páginas. As das peças e coleções ficam em Produtos e Coleções.</p><div class="pn-fotos">' +
+      FOTOS.map(function (f) { var atual = o.fotos[f[0]] || (typeof IMG !== 'undefined' ? IMG[f[0]] : ''); return campoMidia('fotos.' + f[0], atual, f[1], 'site', 'foto', !!o.fotos[f[0]]); }).join('') + '</div></section>' +
+      '<section class="pn-bloco"><h3>Textos das páginas</h3>' + (temTextos ?
+        '<div class="pn-barra"><input class="in" type="search" placeholder="Procurar um texto (ex.: cashback, endereço)" value="' + esc(S.edit.q || '') + '" data-pn-tq aria-label="Procurar texto"></div><div id="pn-txts">' +
+        Object.keys(grupos).map(function (g) { return '<h4>' + esc(g) + '</h4><div class="pn-txt-grade">' + grupos[g].map(campo).join('') + '</div>'; }).join('') + '</div>'
+        : '<p class="em">Atualize a página para carregar os textos do site.</p>') + '</section>' +
+      '<div class="pn-acoes"><button type="button" class="btn red" data-pn="salvar-textos">Salvar textos e fotos</button></div>';
+  }
+
+  async function salvarTextos(btn) {
+    var o = S.edit.obj, t = {}, f = {};
+    Object.keys(o.t).forEach(function (k) { var v = String(o.t[k] || '').trim(); if (v) t[k] = v.slice(0, 600); });
+    Object.keys(o.fotos).forEach(function (k) { if (o.fotos[k]) f[k] = o.fotos[k]; });
+    var cp = o.campanha, campanha = cp.titulo.trim() ? { titulo: cp.titulo.trim(), subtitulo: cp.subtitulo.trim(), nota: cp.nota.trim(), masculino: cp.masculino.trim(), feminino: cp.feminino.trim() } : null;
+    btn.disabled = true; aviso('Salvando...');
+    var r = await S.sb.from('site_config').update({ textos: t, fotos: f, campanha: campanha, faixa_rolante: String(o.faixa_rolante || '').trim(), updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    btn.disabled = false;
+    if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
+    S.edit = null;
+    await carregar();
+    aviso('Textos e fotos salvos. Atualize a página do site para ver.');
+  }
+
   /* ---------- LOJA E HORÁRIOS (admin) ---------- */
   function loja() {
     if (!S.edit || S.edit.tipo !== 'loja') {
@@ -759,7 +817,7 @@
       (conf.hours || []).forEach(function (x) { h[x.dia] = x; });
       S.edit = {
         tipo: 'loja', obj: {
-          whatsapp: conf.whatsapp || '', top_strip: conf.top_strip || '',
+          whatsapp: conf.whatsapp || '', top_strip: conf.top_strip || '', instagram: conf.instagram || '', tiktok: conf.tiktok || '', address: conf.address || '',
           dias: DIAS.map(function (d) { var x = h[d[0]]; return { dia: d[0], aberto: !!(x && !x.fechado), abre: x && x.abre || '09:30', fecha: x && x.fecha || '18:30' }; }),
           esp: (conf.special_hours || []).map(function (x) { return { data: x.data, fechado: !!x.fechado, abre: x.abre || '09:00', fecha: x.fecha || '18:00' }; })
         }
@@ -768,7 +826,10 @@
     var o = S.edit.obj;
     return '<section class="pn-bloco"><h3>Contato e faixa do topo</h3><div class="g2">' +
       '<label class="fl">WhatsApp da loja (só números, com 55 e DDD)<input class="in" data-k="whatsapp" inputmode="numeric" maxlength="13" value="' + esc(o.whatsapp) + '" placeholder="5547991404861"></label>' +
-      '<label class="fl">Faixa do topo (separe as frases com ✦)<input class="in" data-k="top_strip" maxlength="160" value="' + esc(o.top_strip) + '"></label></div></section>' +
+      '<label class="fl">Faixa do topo (separe as frases com ✦; vazia = a faixa some)<input class="in" data-k="top_strip" maxlength="160" value="' + esc(o.top_strip) + '"></label>' +
+      '<label class="fl">Endereço da loja (aparece nos pedidos e no mapa)<input class="in" data-k="address" maxlength="160" value="' + esc(o.address) + '"></label>' +
+      '<label class="fl">Instagram (usuário, sem @)<input class="in" data-k="instagram" maxlength="40" value="' + esc(o.instagram) + '" placeholder="brandsoutletjv"></label>' +
+      '<label class="fl">TikTok (usuário, sem @)<input class="in" data-k="tiktok" maxlength="40" value="' + esc(o.tiktok) + '" placeholder="brandsoutletje"></label></div></section>' +
       '<section class="pn-bloco"><h3>Horário de funcionamento</h3><div class="pn-dias">' + o.dias.map(function (d, i) {
         return '<div class="pn-dia"><label><input type="checkbox" data-k="dias.' + i + '.aberto"' + (d.aberto ? ' checked' : '') + '> ' + DIAS[i][1] + '</label>' +
           (d.aberto ? '<input class="in" type="time" data-k="dias.' + i + '.abre" value="' + esc(d.abre) + '" aria-label="Abre"><span>às</span><input class="in" type="time" data-k="dias.' + i + '.fecha" value="' + esc(d.fecha) + '" aria-label="Fecha">' : '<em>Fechado</em>') + '</div>';
@@ -806,7 +867,9 @@
     }
     esp.sort(function (a, b) { return a.data < b.data ? -1 : 1; });
     btn.disabled = true; aviso('Salvando...');
-    var r = await S.sb.from('site_config').update({ whatsapp: w, top_strip: String(o.top_strip || '').trim(), hours: dias, special_hours: esp, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    var ig = String(o.instagram || '').trim().replace(/^@/, ''), tt = String(o.tiktok || '').trim().replace(/^@/, '');
+    if ((ig && !/^[A-Za-z0-9._]{1,40}$/.test(ig)) || (tt && !/^[A-Za-z0-9._]{1,40}$/.test(tt))) return aviso('Instagram e TikTok: só o nome de usuário, sem link e sem @.', true);
+    var r = await S.sb.from('site_config').update({ whatsapp: w, top_strip: String(o.top_strip || '').trim(), instagram: ig, tiktok: tt, address: String(o.address || '').trim().slice(0, 160), hours: dias, special_hours: esp, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
     btn.disabled = false;
     if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
     S.edit = null;
@@ -908,6 +971,7 @@
         case 'salvar-inicio': return salvarInicio(b);
         case 'salvar-loja': return salvarLoja(b);
         case 'salvar-entrega': return salvarEntrega(b);
+        case 'salvar-textos': return salvarTextos(b);
         case 'novo-bairro': return bairroAcao('novo');
         case 'nova-data': S.edit.obj.esp.push({ data: '', fechado: true, abre: '09:00', fecha: '18:00' }); return render();
       }
@@ -924,6 +988,7 @@
         return;
       }
       if (t.matches('[data-pn-filtro]')) { S.st = t.value; return render(); }
+      if (t.matches('[data-pn-tq]') && S.edit) { S.edit.q = t.value; var pos2 = t.selectionStart; var cc = S.root.querySelector('.pn-corpo'); cc.innerHTML = corpo(); var n2 = S.root.querySelector('[data-pn-tq]'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos2, pos2); } catch (x) { } } return; }
       if (t.dataset.pnEst && S.edit) { S.edit.obj.estoque[t.dataset.pnEst] = t.value; return; }
       var k = t.dataset.k;
       if (!k || !S.edit) return;

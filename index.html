@@ -20,8 +20,8 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="painel.css?v=4">
-  <link rel="stylesheet" href="pedido.css?v=4">
+  <link rel="stylesheet" href="painel.css?v=5">
+  <link rel="stylesheet" href="pedido.css?v=5">
 </head>
 
 <body>
@@ -44,7 +44,7 @@
               <rect x="3" y="14" width="4" height="6" rx="1.6" />
               <rect x="17" y="14" width="4" height="6" rx="1.6" />
               <path d="M19 20v.5a2.5 2.5 0 01-2.5 2.5H13" />
-            </svg></a><a class="ic" href="#conta" aria-label="Minha conta"><svg viewBox="0 0 24 24" aria-hidden="true">
+            </svg></a><a class="ic ic-perfil" href="#conta" aria-label="Minha conta"><svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="8" r="4" />
               <path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5" />
             </svg></a><a class="ic ic-fav" href="#favoritos" aria-label="Favoritos"><svg viewBox="0 0 24 24"
@@ -90,10 +90,10 @@
         <div class="wrap h2c">
           <div>
             <p class="st"></p>
-            <p class="h2t">Moda de marca com preço de outlet.</p>
+            <p class="h2t" data-txt="home-01" data-txt-rot="Início">Moda de marca com preço de outlet.</p>
           </div>
           <div class="btns"><a class="btn off" data-wa="Olá! Vim pelo site da Brands Outlet e queria ver as novidades."
-              target="_blank" rel="noopener">Chamar no WhatsApp</a><a class="btn lt" href="#produtos">Explorar agora</a>
+              target="_blank" rel="noopener" data-txt="home-02" data-txt-rot="Início">Chamar no WhatsApp</a><a class="btn lt" href="#produtos" data-txt="home-03" data-txt-rot="Início">Explorar agora</a>
           </div>
         </div>
         <div class="stage">
@@ -103,7 +103,7 @@
               alt="Modelo sentada na areia com conjunto de linho"></figure>
           <figure class="f f3" data-d="40" style="margin:0"><img data-img="linen_m" alt="Homem de camisa de linho bege">
           </figure>
-          <div class="tag2"><b>15%</b><span>de cashback na sua próxima compra</span></div>
+          <div class="tag2"><b>15%</b><span data-txt="home-04" data-txt-rot="Início">de cashback na sua próxima compra</span></div>
         </div>
         <h1 class="wm" aria-label="Brands"><span style="--i:0">B</span><span style="--i:1">R</span><span
             style="--i:2">A<svg class="star" viewBox="0 0 24 24" aria-hidden="true">
@@ -112,10 +112,10 @@
       </div>
       <div class="wrap sec" style="padding-top:clamp(48px,7vw,88px);padding-bottom:0">
         <div class="head rv">
-          <h2>Compre por categoria</h2>
+          <h2 data-txt="home-05" data-txt-rot="Início">Compre por categoria</h2>
           <div class="ctl"><button type="button" id="cpv" aria-label="Categorias anteriores">Anterior</button> / <button
               type="button" id="cnx" aria-label="Próximas categorias">Próximo</button><a class="link" href="#categorias"
-              style="margin-left:18px">Ver todas</a></div>
+              style="margin-left:18px" data-txt="home-06" data-txt-rot="Início">Ver todas</a></div>
         </div>
         <div class="catrow" id="catrow"></div>
       </div>
@@ -123,7 +123,7 @@
         <div class="wrap exp-top">
           <div>
             <h2 class="exp-h" id="exp-t">Explorar</h2>
-            <p class="exp-sub">Coleções da estação, acessórios e muito mais</p>
+            <p class="exp-sub" data-txt="home-07" data-txt-rot="Início">Coleções da estação, acessórios e muito mais</p>
           </div>
           <div class="exp-arrows"><button type="button" id="exprev" aria-label="Coleções anteriores"><svg
                 viewBox="0 0 24 24" aria-hidden="true">
@@ -146,8 +146,8 @@
             outlet</span><i>✦</i><span>Novidades toda semana</span><i>✦</i><span>Cashback de 15% na próxima
             compra</span><i>✦</i><span>Moda de marca com preço de outlet</span><i>✦</i></div>
       </div>
-      <div class="wrap chipsrow"><span>Cashback de 15%</span><span>Novidades toda semana</span><span>4,9 no
-          Google</span><span>Estacionamento em parceria</span><span data-horario="curto">Seg a Sáb, 9h30 às 18h30</span></div>
+      <div class="wrap chipsrow"><span data-txt="home-08" data-txt-rot="Início">Cashback de 15%</span><span data-txt="home-09" data-txt-rot="Início">Novidades toda semana</span><span data-txt="home-10" data-txt-rot="Início">4,9 no
+          Google</span><span data-txt="home-11" data-txt-rot="Início">Estacionamento em parceria</span><span data-horario="curto">Seg a Sáb, 9h30 às 18h30</span></div>
 
       <!-- Masculino e Feminino: lado a lado no computador; no celular um por vez (deslizar ou seta).
            Vídeos: assets/categorias/masculino.mp4 e feminino.mp4 (os mesmos do topo da página de Categorias).
@@ -159,14 +159,14 @@
               preload="none" poster="assets/categorias/masculino.jpg" aria-hidden="true">
               <source src="assets/categorias/masculino.mp4" type="video/mp4">
             </video>
-            <span class="duo-c"><small>Brands Outlet Joinville</small><strong>Masculino</strong><em>Ver
+            <span class="duo-c"><small data-txt="home-12" data-txt-rot="Início">Brands Outlet Joinville</small><strong data-txt="home-13" data-txt-rot="Início">Masculino</strong><em data-txt="home-14" data-txt-rot="Início">Ver
                 peças</em></span></a>
           <a class="duo-t" href="#feminino" style="--foco:58% 50%"><img src="assets/categorias/feminino.jpg"
               alt="Moda feminina Brands" loading="lazy" decoding="async"><video class="duo-v" muted loop playsinline
               preload="none" poster="assets/categorias/feminino.jpg" aria-hidden="true">
               <source src="assets/categorias/feminino.mp4" type="video/mp4">
             </video>
-            <span class="duo-c"><small>Brands Outlet Joinville</small><strong>Feminino</strong><em>Ver
+            <span class="duo-c"><small data-txt="home-15" data-txt-rot="Início">Brands Outlet Joinville</small><strong data-txt="home-16" data-txt-rot="Início">Feminino</strong><em data-txt="home-17" data-txt-rot="Início">Ver
                 peças</em></span></a>
         </div>
         <button type="button" class="duo-nx" id="duonx" aria-label="Ver Feminino"><svg viewBox="0 0 24 24"
@@ -178,7 +178,7 @@
       <div class="sec" style="padding-top:0">
         <div class="wrap">
           <div class="head rv">
-            <h2>Novidades da semana</h2>
+            <h2 data-txt="home-18" data-txt-rot="Início">Novidades da semana</h2>
             <div class="ctl"><button id="pvb" aria-label="Anterior">Anterior</button> / <button id="nx"
                 aria-label="Próximo">Próximo</button></div>
           </div>
@@ -192,9 +192,9 @@
         <div class="wrap sec">
           <div class="big cnt" data-to="15" data-suf="%">15%</div>
           <div>
-            <h2>De volta na sua próxima compra</h2>
-            <p>Compre hoje e use o cashback na volta. Chame no WhatsApp para saber como funciona.</p><a class="btn lt"
-              href="#cashback">Entender o cashback</a>
+            <h2 data-txt="home-19" data-txt-rot="Início">De volta na sua próxima compra</h2>
+            <p data-txt="home-20" data-txt-rot="Início">Compre hoje e use o cashback na volta. Chame no WhatsApp para saber como funciona.</p><a class="btn lt"
+              href="#cashback" data-txt="home-21" data-txt-rot="Início">Entender o cashback</a>
           </div>
         </div>
       </div>
@@ -202,7 +202,7 @@
         <div class="rev rv">
           <div>
             <div class="score cnt" data-to="4.9" data-dec="1">4,9</div>
-            <p>Nota no Google, com 508 avaliações.</p>
+            <p data-txt="home-22" data-txt-rot="Início">Nota no Google, com 508 avaliações.</p>
           </div>
           <blockquote>“A loja tem excelentes opções de roupas de diversas marcas, e com preço atrativo.”</blockquote>
           <blockquote>“Boa localização com estacionamento em parceria.”</blockquote>
@@ -211,18 +211,18 @@
       <div class="wrap sec" style="padding-top:0">
         <div class="where">
           <div>
-            <h2>Venha ver de perto</h2>
-            <p class="lead">R. Mário Lobo, 131, Loja 3, Centro, Joinville. Estacionamento em parceria.</p>
+            <h2 data-txt="home-23" data-txt-rot="Início">Venha ver de perto</h2>
+            <p class="lead" data-txt="home-24" data-txt-rot="Início">R. Mário Lobo, 131, Loja 3, Centro, Joinville. Estacionamento em parceria.</p>
             <p class="st"></p>
-            <div class="btns"><a class="btn red" href="#loja">Como chegar</a></div>
+            <div class="btns"><a class="btn red" href="#loja" data-txt="home-25" data-txt-rot="Início">Como chegar</a></div>
           </div>
           <dl>
-            <dt>Horário</dt>
+            <dt data-txt="home-26" data-txt-rot="Início">Horário</dt>
             <dd data-horario="longo">Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
-            <dt>WhatsApp</dt>
+            <dt data-txt="home-27" data-txt-rot="Início">WhatsApp</dt>
             <dd data-fone>(47) 99140-4861</dd>
-            <dt>Novidades</dt>
-            <dd>Toda semana, na loja e no WhatsApp.</dd>
+            <dt data-txt="home-28" data-txt-rot="Início">Novidades</dt>
+            <dd data-txt="home-29" data-txt-rot="Início">Toda semana, na loja e no WhatsApp.</dd>
           </dl>
         </div>
       </div>
@@ -232,13 +232,13 @@
 
     <section class="page wrap" id="p-novidades" hidden>
       <div class="ph">
-        <h1>Novidades da semana</h1>
-        <p>Peças novas chegam toda semana. Esta é a campanha em andamento.</p><img class="banner" data-img="couple"
+        <h1 data-txt="novidades-01" data-txt-rot="Novidades">Novidades da semana</h1>
+        <p data-txt="novidades-02" data-txt-rot="Novidades">Peças novas chegam toda semana. Esta é a campanha em andamento.</p><img class="banner" data-img="couple"
           alt="Casal com looks em tons neutros e caramelo">
       </div>
       <div class="camp sec" style="padding:clamp(22px,4vw,48px)" id="camp"></div>
       <div class="btns"><a class="btn red" data-wa="Olá! Vi a campanha da semana no site e queria saber mais."
-          target="_blank" rel="noopener">Perguntar no WhatsApp</a></div>
+          target="_blank" rel="noopener" data-txt="novidades-03" data-txt-rot="Novidades">Perguntar no WhatsApp</a></div>
       <div class="sec" data-especiais>
         <h2 style="margin-bottom:16px">Horários especiais de novembro</h2>
         <table class="hours">
@@ -263,88 +263,88 @@
         <div class="wrap sec">
           <div class="big cnt" data-to="15" data-suf="%">15%</div>
           <div>
-            <h1 style="font-size:clamp(2.2rem,5vw,4rem)">Cashback na próxima compra</h1>
-            <p>Compre na Brands Outlet e receba 15% de volta para usar quando voltar.</p>
+            <h1 style="font-size:clamp(2.2rem,5vw,4rem)" data-txt="cashback-01" data-txt-rot="Cashback">Cashback na próxima compra</h1>
+            <p data-txt="cashback-02" data-txt-rot="Cashback">Compre na Brands Outlet e receba 15% de volta para usar quando voltar.</p>
           </div>
         </div>
       </div>
       <div class="wrap sec">
         <ol class="steps">
           <li>
-            <h3>Compre</h3>
-            <p>Escolha suas peças na loja.</p>
+            <h3 data-txt="cashback-03" data-txt-rot="Cashback">Compre</h3>
+            <p data-txt="cashback-04" data-txt-rot="Cashback">Escolha suas peças na loja.</p>
           </li>
           <li>
-            <h3>Receba 15%</h3>
-            <p>O valor fica guardado para você.</p>
+            <h3 data-txt="cashback-05" data-txt-rot="Cashback">Receba 15%</h3>
+            <p data-txt="cashback-06" data-txt-rot="Cashback">O valor fica guardado para você.</p>
           </li>
           <li>
-            <h3>Use na volta</h3>
-            <p>Aplique na sua próxima compra.</p>
+            <h3 data-txt="cashback-07" data-txt-rot="Cashback">Use na volta</h3>
+            <p data-txt="cashback-08" data-txt-rot="Cashback">Aplique na sua próxima compra.</p>
           </li>
         </ol>
-        <p style="margin-top:32px">Prazo e regras de uso: confirme com a equipe no WhatsApp.</p>
+        <p style="margin-top:32px" data-txt="cashback-09" data-txt-rot="Cashback">Prazo e regras de uso: confirme com a equipe no WhatsApp.</p>
         <div class="btns"><a class="btn red" data-wa="Olá! Quero saber como funciona o cashback de 15%." target="_blank"
-            rel="noopener">Perguntar sobre o cashback</a></div>
+            rel="noopener" data-txt="cashback-10" data-txt-rot="Cashback">Perguntar sobre o cashback</a></div>
       </div>
     </section>
 
     <section class="page wrap" id="p-bastidores" hidden>
       <div class="ph">
-        <h1>Bastidores</h1>
-        <p>Campanhas, equipe e o dia a dia da loja. O conteúdo completo está no nosso Instagram.</p>
+        <h1 data-txt="bastidores-01" data-txt-rot="Bastidores">Bastidores</h1>
+        <p data-txt="bastidores-02" data-txt-rot="Bastidores">Campanhas, equipe e o dia a dia da loja. O conteúdo completo está no nosso Instagram.</p>
       </div>
       <div class="grid sec" style="padding-top:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">
         <article class="card"><img data-img="brown_m" alt="Modelo masculino em camiseta marrom">
-          <h3>Por trás da foto</h3>
-          <p>Como nascem as campanhas da Brands.</p><a class="link" href="https://www.instagram.com/brandsoutletjv/"
-            target="_blank" rel="noopener">Ver no Instagram</a>
+          <h3 data-txt="bastidores-03" data-txt-rot="Bastidores">Por trás da foto</h3>
+          <p data-txt="bastidores-04" data-txt-rot="Bastidores">Como nascem as campanhas da Brands.</p><a class="link" href="https://www.instagram.com/brandsoutletjv/"
+            target="_blank" rel="noopener" data-txt="bastidores-05" data-txt-rot="Bastidores">Ver no Instagram</a>
         </article>
         <article class="card"><img data-img="bandana" alt="Modelo com bandana e blusa caramelo">
-          <h3>Influencers</h3>
-          <p>Quer divulgar a Brands? Fale com a gente.</p><a class="link"
-            data-wa="Olá! Sou influenciador(a) e gostaria de falar sobre parceria." target="_blank" rel="noopener">Falar
+          <h3 data-txt="bastidores-06" data-txt-rot="Bastidores">Influencers</h3>
+          <p data-txt="bastidores-07" data-txt-rot="Bastidores">Quer divulgar a Brands? Fale com a gente.</p><a class="link"
+            data-wa="Olá! Sou influenciador(a) e gostaria de falar sobre parceria." target="_blank" rel="noopener" data-txt="bastidores-08" data-txt-rot="Bastidores">Falar
             no WhatsApp</a>
         </article>
         <article class="card"><img data-img="satin" alt="Modelo de conjunto de cetim preto">
-          <h3>Canais</h3>
-          <p>Instagram, WhatsApp e novidades em um só lugar.</p><a class="link"
-            href="https://linktr.ee/outletbrandsjoinville" target="_blank" rel="noopener">Abrir os canais</a>
+          <h3 data-txt="bastidores-09" data-txt-rot="Bastidores">Canais</h3>
+          <p data-txt="bastidores-10" data-txt-rot="Bastidores">Instagram, WhatsApp e novidades em um só lugar.</p><a class="link"
+            href="https://linktr.ee/outletbrandsjoinville" target="_blank" rel="noopener" data-txt="bastidores-11" data-txt-rot="Bastidores">Abrir os canais</a>
         </article>
       </div>
     </section>
 
     <section class="page wrap" id="p-vagas" hidden>
       <div class="ph">
-        <h1>Trabalhe conosco</h1>
-        <p>Quer fazer parte do time Brands? Envie seu currículo e conte em qual área gostaria de atuar.</p>
+        <h1 data-txt="vagas-01" data-txt-rot="Trabalhe conosco">Trabalhe conosco</h1>
+        <p data-txt="vagas-02" data-txt-rot="Trabalhe conosco">Quer fazer parte do time Brands? Envie seu currículo e conte em qual área gostaria de atuar.</p>
         <div class="btns"><a class="btn red"
             data-wa="Olá! Gostaria de enviar meu currículo para vagas na Brands Outlet." target="_blank"
-            rel="noopener">Enviar currículo no WhatsApp</a></div>
+            rel="noopener" data-txt="vagas-03" data-txt-rot="Trabalhe conosco">Enviar currículo no WhatsApp</a></div>
       </div>
     </section>
 
     <section class="page wrap" id="p-loja" hidden>
       <div class="ph">
-        <h1>Como chegar</h1>
+        <h1 data-txt="loja-01" data-txt-rot="Nossa loja">Como chegar</h1>
         <p class="st"></p>
       </div>
       <div class="where sec" style="padding-top:12px">
         <div>
           <dl>
-            <dt>Endereço</dt>
-            <dd>R. Mário Lobo, 131, Loja 3, Centro, Joinville, SC, 89201-330</dd>
-            <dt>Estacionamento</dt>
-            <dd>Em parceria, perto da loja. Pergunte na entrada.</dd>
-            <dt>Horário</dt>
+            <dt data-txt="loja-02" data-txt-rot="Nossa loja">Endereço</dt>
+            <dd data-txt="loja-03" data-txt-rot="Nossa loja">R. Mário Lobo, 131, Loja 3, Centro, Joinville, SC, 89201-330</dd>
+            <dt data-txt="loja-04" data-txt-rot="Nossa loja">Estacionamento</dt>
+            <dd data-txt="loja-05" data-txt-rot="Nossa loja">Em parceria, perto da loja. Pergunte na entrada.</dd>
+            <dt data-txt="loja-06" data-txt-rot="Nossa loja">Horário</dt>
             <dd data-horario="longo">Segunda a sábado, das 9h30 às 18h30. Domingo fechado.</dd>
-            <dt>WhatsApp</dt>
+            <dt data-txt="loja-07" data-txt-rot="Nossa loja">WhatsApp</dt>
             <dd data-fone>(47) 99140-4861</dd>
           </dl>
           <div class="btns"><a class="btn red"
               href="https://www.google.com/maps/search/?api=1&query=R.%20M%C3%A1rio%20Lobo%2C%20131%20-%20Centro%2C%20Joinville%20-%20SC"
-              target="_blank" rel="noopener">Abrir rota no Maps</a><a class="btn ghost"
-              data-wa="Olá! Estou chegando na loja." target="_blank" rel="noopener">Falar no WhatsApp</a></div>
+              target="_blank" rel="noopener" data-txt="loja-08" data-txt-rot="Nossa loja">Abrir rota no Maps</a><a class="btn ghost"
+              data-wa="Olá! Estou chegando na loja." target="_blank" rel="noopener" data-txt="loja-09" data-txt-rot="Nossa loja">Falar no WhatsApp</a></div>
         </div>
         <div data-especiais>
           <h3 style="margin-bottom:8px">Horários especiais de novembro</h3>
@@ -373,19 +373,19 @@
     </section>
     <section class="page wrap" id="p-carrinho" hidden>
       <div class="sc-topo">
-        <p class="conta-eye">Seu pedido</p>
-        <h1>Sacola</h1>
+        <p class="conta-eye" data-txt="carrinho-01" data-txt-rot="Sacola">Seu pedido</p>
+        <h1 data-txt="carrinho-02" data-txt-rot="Sacola">Sacola</h1>
       </div>
       <div class="sc">
         <div id="cl"></div>
         <aside class="sum sc-sum" id="cs">
-          <h3>Resumo</h3>
-          <div class="row"><span>Subtotal</span><b id="ct"></b></div>
-          <div class="row sc-taxa"><span>Entrega</span><small>calculada ao finalizar</small></div>
-          <div class="row ck-total"><span>Total</span><b id="ct2"></b></div>
-          <p class="sm">Reserve para buscar na loja ou receba em casa. Pague com PIX, cartão ou dinheiro.</p>
+          <h3 data-txt="carrinho-03" data-txt-rot="Sacola">Resumo</h3>
+          <div class="row"><span data-txt="carrinho-04" data-txt-rot="Sacola">Subtotal</span><b id="ct"></b></div>
+          <div class="row sc-taxa"><span data-txt="carrinho-05" data-txt-rot="Sacola">Entrega</span><small data-txt="carrinho-06" data-txt-rot="Sacola">calculada ao finalizar</small></div>
+          <div class="row ck-total"><span data-txt="carrinho-07" data-txt-rot="Sacola">Total</span><b id="ct2"></b></div>
+          <p class="sm" data-txt="carrinho-08" data-txt-rot="Sacola">Reserve para buscar na loja ou receba em casa. Pague com PIX, cartão ou dinheiro.</p>
           <button class="btn red" data-checkout>Finalizar pedido</button>
-          <a class="btn ghost" href="#categorias">Continuar comprando</a>
+          <a class="btn ghost" href="#categorias" data-txt="carrinho-09" data-txt-rot="Sacola">Continuar comprando</a>
         </aside>
       </div>
     </section>
@@ -400,7 +400,7 @@
         <aside class="cat2-side" aria-label="Categorias">
           <div class="cat2-in">
             <div class="cat2-sh">
-              <h2>Categorias</h2><button type="button" class="cat2-exp" id="cat2exp" aria-expanded="false"
+              <h2 data-txt="categorias-01" data-txt-rot="Categorias">Categorias</h2><button type="button" class="cat2-exp" id="cat2exp" aria-expanded="false"
                 aria-label="Ampliar categorias" title="Ampliar categorias"><svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M14 4h6v6M20 4l-8 8M10 5H5a1 1 0 00-1 1v13a1 1 0 001 1h13a1 1 0 001-1v-5" />
                 </svg></button>
@@ -428,9 +428,9 @@
     <section class="page" id="p-login" hidden></section>
     <section class="page wrap" id="p-politicas" hidden>
       <div class="ph">
-        <h1>Políticas da loja</h1>
-        <p>Trocas, devoluções, formas de pagamento, retirada e regras do cashback ainda precisam ser confirmadas pela
-          loja. Enquanto isso, fale com a equipe pelo WhatsApp <span data-fone>(47) 99140-4861</span>.</p>
+        <h1 data-txt="politicas-01" data-txt-rot="Políticas">Políticas da loja</h1>
+        <p class="pol-txt" data-txt="politicas-02" data-txt-rot="Políticas">Trocas, devoluções, formas de pagamento, retirada e regras do cashback ainda precisam ser confirmadas pela loja. Enquanto isso, fale com a equipe pelo WhatsApp.</p>
+        <div class="btns"><a class="btn red" data-wa="Olá! Tenho uma dúvida sobre as políticas da loja." target="_blank" rel="noopener">Falar no WhatsApp</a></div>
       </div>
     </section>
   </main>
@@ -438,23 +438,23 @@
   <footer class="ft">
     <div class="ft-cols">
       <div class="ft-col">
-        <h3>A Brands</h3><a href="#loja">Nossa loja</a><a href="#bastidores">Bastidores</a><a href="#vagas">Trabalhe
-          conosco</a><a href="#cashback">Cashback de 15%</a><a href="#politicas">Políticas da loja</a>
+        <h3 data-txt="rodape-01" data-txt-rot="Rodapé">A Brands</h3><a href="#loja" data-txt="rodape-02" data-txt-rot="Rodapé">Nossa loja</a><a href="#bastidores" data-txt="rodape-03" data-txt-rot="Rodapé">Bastidores</a><a href="#vagas" data-txt="rodape-04" data-txt-rot="Rodapé">Trabalhe
+          conosco</a><a href="#cashback" data-txt="rodape-05" data-txt-rot="Rodapé">Cashback de 15%</a><a href="#politicas" data-txt="rodape-06" data-txt-rot="Rodapé">Políticas da loja</a>
       </div>
       <div class="ft-col">
-        <h3>Minha conta</h3><a href="#conta">Minha conta</a><a href="#conta">Meus pedidos</a><a
-          href="#favoritos">Favoritos</a><a href="#carrinho">Sacola</a><a href="#cadastro">Criar conta</a>
+        <h3 data-txt="rodape-07" data-txt-rot="Rodapé">Minha conta</h3><a href="#conta" data-txt="rodape-08" data-txt-rot="Rodapé">Minha conta</a><a href="#conta" data-txt="rodape-09" data-txt-rot="Rodapé">Meus pedidos</a><a
+          href="#favoritos" data-txt="rodape-10" data-txt-rot="Rodapé">Favoritos</a><a href="#carrinho" data-txt="rodape-11" data-txt-rot="Rodapé">Sacola</a><a href="#cadastro" data-txt="rodape-12" data-txt-rot="Rodapé">Criar conta</a>
       </div>
       <div class="ft-col">
-        <h3>Atendimento</h3><a data-wa="Olá! Vim pelo site da Brands Outlet." target="_blank" rel="noopener">WhatsApp
-          <span data-fone>(47) 99140-4861</span></a><a href="#loja">R. Mário Lobo, 131, Loja 3, Centro, Joinville</a><span data-horario="rodape">Segunda a sábado,
+        <h3 data-txt="rodape-13" data-txt-rot="Rodapé">Atendimento</h3><a data-wa="Olá! Vim pelo site da Brands Outlet." target="_blank" rel="noopener">WhatsApp
+          <span data-fone>(47) 99140-4861</span></a><a href="#loja" data-txt="rodape-14" data-txt-rot="Rodapé">R. Mário Lobo, 131, Loja 3, Centro, Joinville</a><span data-horario="rodape">Segunda a sábado,
           9h30 às 18h30</span><span data-horario="rodape-fechado">Domingo fechado</span>
       </div>
       <div class="ft-col ft-news">
-        <h3>Receba as novidades da semana, ofertas e lançamentos da Brands em primeira mão pelo WhatsApp.</h3>
+        <h3 data-txt="rodape-15" data-txt-rot="Rodapé">Receba as novidades da semana, ofertas e lançamentos da Brands em primeira mão pelo WhatsApp.</h3>
         <a class="ft-btn" data-wa="Olá! Quero receber as novidades da semana da Brands Outlet." target="_blank"
-          rel="noopener">Quero receber</a>
-        <p>Você pode pedir para sair da lista a qualquer momento pelo próprio WhatsApp.</p>
+          rel="noopener" data-txt="rodape-16" data-txt-rot="Rodapé">Quero receber</a>
+        <p data-txt="rodape-17" data-txt-rot="Rodapé">Você pode pedir para sair da lista a qualquer momento pelo próprio WhatsApp.</p>
       </div>
     </div>
     <div class="ft-social">
@@ -471,9 +471,9 @@
             <path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-4-1.1z" />
             <path d="M9 9.5c.3 1.9 2.6 4.2 4.5 4.5l1-1.2 1.8.8-.4 1.6c-3 .4-7.4-4-7-7l1.6-.4.8 1.8z" />
           </svg></a></div>
-      <div class="ft-links"><a href="https://www.instagram.com/brandsoutletjv/" target="_blank" rel="noopener">Instagram
-          Brands</a><a href="https://www.tiktok.com/@brandsoutletje" target="_blank" rel="noopener">TikTok
-          Brands</a><a data-wa="Olá! Vim pelo site da Brands Outlet." target="_blank" rel="noopener">WhatsApp</a></div>
+      <div class="ft-links"><a href="https://www.instagram.com/brandsoutletjv/" target="_blank" rel="noopener" data-txt="rodape-18" data-txt-rot="Rodapé">Instagram
+          Brands</a><a href="https://www.tiktok.com/@brandsoutletje" target="_blank" rel="noopener" data-txt="rodape-19" data-txt-rot="Rodapé">TikTok
+          Brands</a><a data-wa="Olá! Vim pelo site da Brands Outlet." target="_blank" rel="noopener" data-txt="rodape-20" data-txt-rot="Rodapé">WhatsApp</a></div>
     </div>
     <div class="ft-copy">© <span id="ano">2026</span> Brands Outlet Joinville · Site oficial · Todos os direitos
       reservados</div>
@@ -525,7 +525,7 @@
   <script src="config.js"></script>
   <script src="collections.js"></script>
   <!-- lê o catálogo do banco e depois carrega colecoes.js e app.js -->
-  <script src="brands-dados.js?v=7"></script>
+  <script src="brands-dados.js?v=8"></script>
 
   <!-- Carrossel de categorias da página inicial: setas e arrastar com o mouse (apenas visual, independente do app.js) -->
   <script>

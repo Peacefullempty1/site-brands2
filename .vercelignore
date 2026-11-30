@@ -1,0 +1,7 @@
+testes/
+node_modules/
+package.json
+package-lock.json
+playwright.config.js
+.claude/
+supabase/

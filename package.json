@@ -1,0 +1,13 @@
+{
+  "name": "brands-outlet-testes",
+  "private": true,
+  "description": "Testes automáticos do site da Brands Outlet (não fazem parte do site publicado)",
+  "scripts": {
+    "test": "playwright test",
+    "test:celular": "playwright test --project=celular",
+    "relatorio": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0"
+  }
+}

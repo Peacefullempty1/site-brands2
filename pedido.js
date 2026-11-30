@@ -29,6 +29,7 @@
   var foneTxt = function (t) { t = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return t.length >= 10 ? '(' + t.slice(0, 2) + ') ' + t.slice(2, -4) + '-' + t.slice(-4) : t; };
   var waLink = function (numero, txt) { return 'https://wa.me/' + String(numero || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(txt); };
   var erroTxt = function (e) { return (e && e.message) || 'erro desconhecido'; };
+  var ENDERECO = function () { return (window.BRANDS_SITE && window.BRANDS_SITE.address) || 'R. Mário Lobo, 131, Loja 3, Centro, Joinville'; };
 
   function salvarRascunho() {
     try { localStorage.setItem('b_checkout', JSON.stringify({ tipo: F.tipo, pagamento: F.pagamento, bairro_id: F.bairro_id, endereco: F.endereco, nome: F.nome, telefone: F.telefone })); } catch (e) { }
@@ -103,7 +104,7 @@
         '<div class="ck-dias">' + CFG.dias.map(function (d) {
           var hoje = d.data === hojeTxt();
           return opcao('dia', d.data, hoje ? 'Hoje' : dataTxt(d.data, true).replace(/^./, function (c) { return c.toUpperCase(); }), (hoje ? dataTxt(d.data) + ' · ' : '') + hora(d.abre) + ' às ' + hora(d.fecha), F.retirar_em === d.data);
-        }).join('') + '</div><p class="sm">As peças ficam reservadas até o fechamento da loja no dia escolhido. Endereço: R. Mário Lobo, 131, Loja 3, Centro.</p>'
+        }).join('') + '</div><p class="sm">As peças ficam reservadas até o fechamento da loja no dia escolhido. Endereço: ' + esc(ENDERECO()) + '.</p>'
         : '<p class="em">Não há dias disponíveis para retirada agora. Fale com a loja pelo WhatsApp.</p>');
     } else if (F.tipo === 'entrega') {
       detalhe = '<h3>Endereço de entrega</h3>' + (CFG.bairros.length ?
@@ -278,7 +279,7 @@
           return '<li class="' + cls + '"' + (i === atual ? ' aria-current="step"' : '') + '><i></i><div><b>' + esc(p[1]) + '</b>' + (i <= atual && quando(p[0]) ? '<small>' + quando(p[0]) + '</small>' : '') + '</div></li>';
         }).join('') + '</ol>';
       var onde = o.tipo === 'retirada'
-        ? '<div class="pdc-box"><small>Buscar na loja</small><b>' + (o.retirar_em ? dataTxt(o.retirar_em, true).replace(/^./, function (x) { return x.toUpperCase(); }) : '') + (o.reserva_ate ? ', até ' + new Date(o.reserva_ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + '</b><p>R. Mário Lobo, 131, Loja 3, Centro, Joinville</p><a class="link" href="https://maps.google.com/?q=R.+M%C3%A1rio+Lobo,+131,+Joinville" target="_blank" rel="noopener">Abrir no mapa</a></div>'
+        ? '<div class="pdc-box"><small>Buscar na loja</small><b>' + (o.retirar_em ? dataTxt(o.retirar_em, true).replace(/^./, function (x) { return x.toUpperCase(); }) : '') + (o.reserva_ate ? ', até ' + new Date(o.reserva_ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '') + '</b><p>' + esc(ENDERECO()) + '</p><a class="link" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ENDERECO()) + '" target="_blank" rel="noopener">Abrir no mapa</a></div>'
         : '<div class="pdc-box"><small>Entrega · ' + esc(o.bairro || '') + '</small><b>' + esc(o.endereco ? o.endereco.rua + ', ' + o.endereco.numero : '') + '</b>' + (o.endereco && (o.endereco.complemento || o.endereco.referencia) ? '<p>' + esc([o.endereco.complemento, o.endereco.referencia].filter(Boolean).join(' · ')) + '</p>' : '') + '</div>';
       var resumoTxt = 'Olá! Sobre o meu pedido #' + o.numero + ' no site da Brands:\n' + itens.map(function (i) { return i.quantity + 'x ' + i.product_name + ' (' + i.size + ')'; }).join('\n') + '\nTotal: ' + Rm(o.total);
       var ehDono = o.user_id === sbUser.id;
