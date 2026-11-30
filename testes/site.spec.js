@@ -24,6 +24,25 @@ test.describe('Site público', () => {
     expect(erros, 'erros de JavaScript na página').toEqual([]);
   });
 
+  test('topo da página inicial funciona (vídeo ou vitrine 3D) e a vitrine troca de peça', async ({ page }) => {
+    const erros = await abrir(page, '#home');
+    const modo = await page.evaluate(() => document.querySelector('.vhero').classList.contains('vit') ? 'vitrine' : 'video');
+    if (modo === 'video') {
+      await expect(page.locator('.vhero .hv')).toBeAttached();
+      await expect(page.locator('#vt')).toBeHidden();
+    } else {
+      const total = await page.locator('.vt-slide').count();
+      expect(total, 'vitrine ligada, mas sem nenhuma peça').toBeGreaterThan(0);
+      await expect(page.locator('#vtNome')).not.toBeEmpty();
+      if (total > 1) {
+        const antes = await page.locator('#vtCont').innerText();
+        await page.locator('#vtNext').click();
+        await expect(page.locator('#vtCont')).not.toHaveText(antes, { timeout: 5000 });
+      }
+    }
+    expect(erros, 'erros de JavaScript na página').toEqual([]);
+  });
+
   test('categorias mostram peças e os filtros Masculino e Feminino funcionam', async ({ page }) => {
     await abrir(page, '#categorias');
     const todas = await page.locator('#cat2grid .pd').count();
@@ -114,5 +133,9 @@ test.describe('Segurança do banco (com a chave pública, como qualquer visitant
     expect(resumo.status, 'viu o faturamento sem login!').toBeGreaterThanOrEqual(400);
     const config = await chamar(page, c, '/rest/v1/site_config?id=eq.1', 'PATCH', { whatsapp: '5500000000000' });
     expect(config.status === 200 ? config.dados.length : 0, 'mudou as configurações sem login!').toBe(0);
+    const vit = await chamar(page, c, '/rest/v1/hero_slides?id=not.is.null', 'PATCH', { name: 'x' });
+    expect(vit.status === 200 ? vit.dados.length : 0, 'mudou a vitrine sem login!').toBe(0);
+    const novaVit = await chamar(page, c, '/rest/v1/hero_slides', 'POST', { name: 'x' });
+    expect(novaVit.status, 'criou peça da vitrine sem login!').toBeGreaterThanOrEqual(400);
   });
 });

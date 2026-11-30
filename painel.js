@@ -13,7 +13,7 @@
   /* linha pequena acima do título de cada seção */
   var CHAMADA = {
     resumo: 'Últimos 30 dias', entregas: 'Atualiza sozinho', pedidos: 'Atualiza sozinho', entrega: 'Bairros, reserva e PIX', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
-    categorias: 'Tipos de peça', textos: 'Tudo o que está escrito no site', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
+    categorias: 'Tipos de peça', textos: 'Tudo o que está escrito no site', inicio: 'Vídeo ou vitrine do topo', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
   };
   var SECOES_ADMIN = [['inicio', 'Início do site'], ['textos', 'Textos e fotos'], ['loja', 'Loja e horários'], ['entrega', 'Entrega e pagamento'], ['equipe', 'Equipe']];
   var PAPEIS = { customer: 'Cliente', vendedor: 'Vendedor', entregador: 'Entregador', admin: 'Administrador' };
@@ -75,7 +75,7 @@
     var sb = S.sb;
     S.resumo = null;
     /* entregador só precisa das entregas */
-    if (entregador()) { S.d = { prod: [], cat: [], est: [], col: [], looks: [], li: [], conf: {}, bairros: [] }; S.ent = null; render(); return; }
+    if (entregador()) { S.d = { prod: [], cat: [], est: [], col: [], looks: [], li: [], conf: {}, bairros: [], slides: [] }; S.ent = null; render(); return; }
     var q = [
       sb.from('products').select('*').order('sort').order('created_at', { ascending: false }),
       sb.from('categories').select('*').order('name'),
@@ -84,14 +84,15 @@
       sb.from('looks').select('*').order('sort'),
       sb.from('look_items').select('*').order('sort'),
       sb.from('site_config').select('*').eq('id', 1).maybeSingle(),
-      sb.from('delivery_areas').select('*').order('name')
+      sb.from('delivery_areas').select('*').order('name'),
+      sb.from('hero_slides').select('*').order('sort').order('created_at')
     ];
     try {
       var r = await Promise.all(q);
       var falha = r.find(function (x) { return x.error; });
       if (falha) throw falha.error;
       if (!S.root) return;
-      S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {}, bairros: r[7].data || [] };
+      S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {}, bairros: r[7].data || [], slides: r[8].data || [] };
       if (S.sec === 'pedidos') S.ped = null;
       render();
     } catch (e) {
@@ -719,7 +720,16 @@
     if (!c) {
       var conf = S.d.conf, ch = conf.category_heroes || {};
       var bloco = function (k) { var h = ch[k] || {}; return { video: h.video || '', poster: h.poster || '', foco: h.foco || '50% 50%' }; };
-      S.edit = { tipo: 'inicio', obj: { hero_video_url: conf.hero_video_url || '', hero_video_mobile_url: conf.hero_video_mobile_url || '', hero_poster_url: conf.hero_poster_url || '', cats: { todos: bloco('todos'), masculino: bloco('masculino'), feminino: bloco('feminino') } } };
+      var num = function (v) { return v == null ? '' : String(v).replace('.', ','); };
+      S.edit = { tipo: 'inicio', obj: {
+        hero_mode: conf.hero_mode === 'vitrine' ? 'vitrine' : 'video',
+        hero_video_url: conf.hero_video_url || '', hero_video_mobile_url: conf.hero_video_mobile_url || '', hero_poster_url: conf.hero_poster_url || '',
+        cats: { todos: bloco('todos'), masculino: bloco('masculino'), feminino: bloco('feminino') },
+        slides: (S.d.slides || []).map(function (s) {
+          return { id: s.id, product_id: s.product_id || '', name: s.name || '', description: s.description || '', price: num(s.price), compare_price: num(s.compare_price),
+            media_url: s.media_url || '', thumb_url: s.thumb_url || '', color_from: s.color_from || '#93664a', color_to: s.color_to || '#3b2418', theme: s.theme || 'escuro', active: !!s.active };
+        })
+      } };
       c = S.edit.obj;
     }
     var cat = function (k, nome) {
@@ -727,7 +737,37 @@
         campoMidia('cats.' + k + '.video', c.cats[k].video, 'Vídeo do topo', 'site', 'video', true) +
         campoMidia('cats.' + k + '.poster', c.cats[k].poster, 'Foto (aparece enquanto o vídeo carrega)', 'site', 'foto') + '</div></div>';
     };
-    return '<section class="pn-bloco"><h3>Vídeo da página inicial</h3><p class="sm">É o vídeo de fundo do topo do site, com o nome BRANDS por cima.</p>' +
+    var modo = function (v, tit, txt) {
+      return '<label class="pn-modo' + (c.hero_mode === v ? ' on' : '') + '"><input type="radio" name="hero_mode" value="' + v + '" data-k="hero_mode"' + (c.hero_mode === v ? ' checked' : '') + '><b>' + tit + '</b><small>' + txt + '</small></label>';
+    };
+    var opcoes = '<option value="">Sem peça ligada (não mostra botão de comprar)</option>' + S.d.prod.filter(function (x) { return x.active; }).map(function (x) {
+      return '<option value="' + x.id + '">' + esc(x.name) + (x.ref ? ' (' + esc(x.ref) + ')' : '') + '</option>';
+    }).join('');
+    var slide = function (s, i) {
+      var pre = 'slides.' + i + '.';
+      var o = opcoes.replace('value="' + s.product_id + '"', 'value="' + s.product_id + '" selected');
+      return '<div class="pn-slide' + (s.active ? '' : ' off') + '"><div class="pn-slide-top"><b>Peça ' + (i + 1) + '</b>' +
+        '<label class="pn-chk"><input type="checkbox" data-k="' + pre + 'active"' + (s.active ? ' checked' : '') + '> Mostrar no site</label>' +
+        '<span class="pn-slide-ac"><button type="button" class="pn-link" data-pn-smove="' + i + '.-1"' + (i === 0 ? ' disabled' : '') + '>Subir</button>' +
+        '<button type="button" class="pn-link" data-pn-smove="' + i + '.1"' + (i === c.slides.length - 1 ? ' disabled' : '') + '>Descer</button>' +
+        '<button type="button" class="pn-link" data-pn-stira="' + i + '">Remover</button></span></div>' +
+        '<div class="g2"><label class="fl">Nome que aparece<input class="in" maxlength="120" data-k="' + pre + 'name" value="' + esc(s.name) + '"></label>' +
+        '<label class="fl">Peça do catálogo (liga o botão "Ver a peça")<select class="in" data-k="' + pre + 'product_id">' + o + '</select></label></div>' +
+        '<label class="fl">Descrição curta (opcional)<textarea class="in" rows="2" maxlength="300" data-k="' + pre + 'description">' + esc(s.description) + '</textarea></label>' +
+        '<div class="g2"><label class="fl">Preço (vazio = preço da peça ligada)<input class="in" inputmode="decimal" data-k="' + pre + 'price" value="' + esc(s.price) + '" placeholder="Ex.: 289,90"></label>' +
+        '<label class="fl">Preço antigo, riscado (opcional)<input class="in" inputmode="decimal" data-k="' + pre + 'compare_price" value="' + esc(s.compare_price) + '" placeholder="Ex.: 399,90"></label></div>' +
+        '<div class="pn-cols">' + campoMidia(pre + 'media_url', s.media_url, 'Foto da peça em tela cheia', 'site', 'foto') +
+        campoMidia(pre + 'thumb_url', s.thumb_url, 'Miniatura recortada (opcional)', 'site', 'foto', true) + '</div>' +
+        '<div class="g2"><div class="pn-cores"><label class="fl">Cor clara do fundo<input type="color" data-k="' + pre + 'color_from" value="' + esc(s.color_from) + '"></label>' +
+        '<label class="fl">Cor escura do fundo<input type="color" data-k="' + pre + 'color_to" value="' + esc(s.color_to) + '"></label></div>' +
+        '<label class="fl">Cor dos textos<select class="in" data-k="' + pre + 'theme"><option value="escuro"' + (s.theme === 'escuro' ? ' selected' : '') + '>Texto branco (fundo escuro)</option><option value="claro"' + (s.theme === 'claro' ? ' selected' : '') + '>Texto escuro (fundo claro)</option></select></label></div></div>';
+    };
+    return '<section class="pn-bloco"><h3>O que aparece no topo da página inicial</h3><p class="sm">Escolha um dos dois. Depois de salvar, atualize o site para ver.</p>' +
+      '<div class="pn-modos">' + modo('video', 'Vídeo', 'Vídeo de fundo com o nome BRANDS por cima.') + modo('vitrine', 'Vitrine 3D', 'Peças em tela cheia, com setas e transição em 3D.') + '</div></section>' +
+      '<section class="pn-bloco"><h3>Peças da vitrine 3D</h3><p class="sm">Cada peça é uma tela. A foto ideal tem <b>1920×1080</b>, com a peça parada no centro (uns 60% da altura) sobre um degradê da cor dela. As duas cores abaixo preenchem as bordas no celular e a transição. Só aparecem as peças marcadas em "Mostrar no site".</p>' +
+      (c.slides.length ? c.slides.map(slide).join('') : '<p class="em">Nenhuma peça ainda. Clique em "Adicionar peça".</p>') +
+      '<div class="pn-acoes"><button type="button" class="btn ghost" data-pn="nova-slide">Adicionar peça</button></div></section>' +
+      '<section class="pn-bloco"><h3>Vídeo da página inicial</h3><p class="sm">É o vídeo de fundo do topo do site, com o nome BRANDS por cima.</p>' +
       '<div class="pn-cols">' + campoMidia('hero_video_url', c.hero_video_url, 'Vídeo (computador e celular)', 'site', 'video') +
       campoMidia('hero_poster_url', c.hero_poster_url, 'Foto de espera', 'site', 'foto') + '</div>' +
       campoMidia('hero_video_mobile_url', c.hero_video_mobile_url, 'Vídeo vertical só para celular (opcional)', 'site', 'video', true) + '</section>' +
@@ -738,16 +778,39 @@
 
   async function salvarInicio(btn) {
     var o = S.edit.obj;
-    if (!o.hero_video_url) return aviso('O início precisa de um vídeo.', true);
+    var preco = function (v) { var t = String(v == null ? '' : v).trim().replace(/\./g, '').replace(',', '.'); return t === '' ? null : Number(t); };
+    var vitrine = o.slides.filter(function (s) { return s.active; });
+    if (o.hero_mode === 'video' && !o.hero_video_url) return aviso('O início precisa de um vídeo.', true);
+    if (o.hero_mode === 'vitrine' && !vitrine.some(function (s) { return s.media_url; })) return aviso('Para usar a vitrine 3D, deixe pelo menos uma peça com foto marcada em "Mostrar no site".', true);
+    for (var n = 0; n < o.slides.length; n++) {
+      var s0 = o.slides[n];
+      if (s0.name.trim().length < 2) return aviso('A peça ' + (n + 1) + ' da vitrine precisa de um nome.', true);
+      if (s0.active && !s0.media_url) return aviso('A peça ' + (n + 1) + ' da vitrine está marcada para aparecer, mas ainda não tem foto.', true);
+      var p1 = preco(s0.price), p2 = preco(s0.compare_price);
+      if ((p1 !== null && !(p1 >= 0)) || (p2 !== null && !(p2 >= 0))) return aviso('Confira os preços da peça ' + (n + 1) + ' da vitrine (use só números, ex.: 289,90).', true);
+    }
     var ch = {};
     Object.keys(o.cats).forEach(function (k) {
       var antigo = (S.d.conf.category_heroes || {})[k] || {};
       ch[k] = { video: o.cats[k].video, videoMobile: o.cats[k].video === antigo.video ? (antigo.videoMobile || '') : '', poster: o.cats[k].poster, foco: antigo.foco || o.cats[k].foco };
     });
     btn.disabled = true; aviso('Salvando...');
-    var r = await S.sb.from('site_config').update({ hero_video_url: o.hero_video_url, hero_video_mobile_url: o.hero_video_mobile_url, hero_poster_url: o.hero_poster_url, category_heroes: ch, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    var r = await S.sb.from('site_config').update({ hero_mode: o.hero_mode, hero_video_url: o.hero_video_url, hero_video_mobile_url: o.hero_video_mobile_url, hero_poster_url: o.hero_poster_url, category_heroes: ch, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+    if (r.error || !r.data || !r.data.length) { btn.disabled = false; return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true); }
+    /* vitrine: apaga as removidas, atualiza as que já existiam e cria as novas */
+    var mantidos = o.slides.filter(function (s) { return s.id; }).map(function (s) { return s.id; });
+    var apagar = (S.d.slides || []).filter(function (s) { return mantidos.indexOf(s.id) < 0; }).map(function (s) { return s.id; });
+    var falha = null;
+    if (apagar.length) { var d = await S.sb.from('hero_slides').delete().in('id', apagar); if (d.error) falha = d.error; }
+    for (var i = 0; i < o.slides.length && !falha; i++) {
+      var s = o.slides[i];
+      var linha = { product_id: s.product_id || null, name: s.name.trim(), description: s.description.trim(), price: preco(s.price), compare_price: preco(s.compare_price),
+        media_url: s.media_url, media_type: 'foto', thumb_url: s.thumb_url, color_from: s.color_from, color_to: s.color_to, theme: s.theme, sort: i + 1, active: !!s.active };
+      var w = s.id ? await S.sb.from('hero_slides').update(linha).eq('id', s.id) : await S.sb.from('hero_slides').insert(linha);
+      if (w.error) falha = w.error;
+    }
     btn.disabled = false;
-    if (r.error || !r.data || !r.data.length) return aviso('Não foi possível salvar' + (r.error ? ': ' + erroTxt(r.error) : ' (sem permissão).'), true);
+    if (falha) { await carregar(); return aviso('O início foi salvo, mas a vitrine deu erro: ' + erroTxt(falha), true); }
     S.edit = null;
     await carregar();
     aviso('Início do site salvo. Atualize a página do site para ver.');
@@ -939,6 +1002,8 @@
       if (D.pnEdita) { S.sec = 'produtos'; return editarProduto(D.pnEdita); }
       if (D.pnCol) return editarColecao(D.pnCol);
       if (D.pnTira) { setK(S.edit.obj, D.pnTira, ''); return render(); }
+      if (D.pnStira) { S.edit.obj.slides.splice(+D.pnStira, 1); return render(); }
+      if (D.pnSmove) { var sm = D.pnSmove.split('.'), si = +sm[0], sj = si + +sm[1], SL = S.edit.obj.slides; if (sj < 0 || sj >= SL.length) return; var st = SL[si]; SL[si] = SL[sj]; SL[sj] = st; return render(); }
       if (D.pnTirapeca) { var a = D.pnTirapeca.split('.'); S.edit.obj.looks[+a[0]].products.splice(+a[1], 1); return render(); }
       if (D.pnTiralook) { S.edit.obj.looks.splice(+D.pnTiralook, 1); return render(); }
       if (D.pnMove) { var m = D.pnMove.split('.'), i = +m[0], j = i + +m[1], L = S.edit.obj.looks; var t = L[i]; L[i] = L[j]; L[j] = t; return render(); }
@@ -969,6 +1034,7 @@
         case 'novo-look': S.edit.obj.looks.push({ photo_url: '', gender: '', products: [] }); return render();
         case 'nova-cat': return catAcao('nova');
         case 'salvar-inicio': return salvarInicio(b);
+        case 'nova-slide': S.edit.obj.slides.push({ id: null, product_id: '', name: '', description: '', price: '', compare_price: '', media_url: '', thumb_url: '', color_from: '#93664a', color_to: '#3b2418', theme: 'escuro', active: true }); return render();
         case 'salvar-loja': return salvarLoja(b);
         case 'salvar-entrega': return salvarEntrega(b);
         case 'salvar-textos': return salvarTextos(b);
@@ -996,6 +1062,9 @@
       setK(S.edit.obj, k, v);
       if (t.matches('[data-pn-tams]') && e.type === 'input') { var g = S.root.querySelector('#pn-estoque'); if (g) g.innerHTML = gradeEstoque(S.edit.obj); }
       if (t.matches('[data-pn-slug]')) S.edit.slugManual = true;
+      if (k === 'hero_mode') return render();
+      var mp = /^slides\.(\d+)\.product_id$/.exec(k);
+      if (mp) { var sl = S.edit.obj.slides[+mp[1]], pr = prodPorId(v); if (pr && !sl.name.trim()) sl.name = pr.name; return render(); }
       if (k === 'reserva_dias') { var rt = S.root.querySelector('#pn-reserva-txt'); if (rt) rt.textContent = textoReserva(v); }
       if (t.matches('[data-pn-nomecol]') && !S.edit.slugManual) {
         S.edit.obj.slug = slugify(v);

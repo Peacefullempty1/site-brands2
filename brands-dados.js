@@ -5,7 +5,7 @@
    - Se o banco não responder em alguns segundos, o site abre com o collections.js (o catálogo fixo).
    Depois disso carrega colecoes.js e app.js. */
 (function () {
-  var V = '8';
+  var V = '9';
   var CFG = window.BRANDS_CONFIG || {};
   var ESPERA = 5000;
   var feito = false;
@@ -13,7 +13,7 @@
   function carregaSite() {
     if (feito) return;
     feito = true;
-    ['colecoes.js', 'app.js', 'pedido.js', 'painel.js'].reduce(function (antes, src) {
+    ['colecoes.js', 'app.js', 'pedido.js', 'painel.js', 'vitrine.js'].reduce(function (antes, src) {
       return antes.then(function () {
         return new Promise(function (ok) {
           var s = document.createElement('script');
@@ -23,6 +23,8 @@
         });
       });
     }, Promise.resolve()).then(function () {
+      /* a vitrine 3D não carregou: volta para o vídeo */
+      if (!window.BrandsVitrine) { var hv = document.querySelector('.vhero'); if (hv) hv.classList.remove('vit'); }
       document.dispatchEvent(new CustomEvent('brands:pronto', { detail: { banco: !!window.BRANDS_DO_BANCO } }));
     });
   }
@@ -154,7 +156,11 @@
         });
       }
     }
-    var v = document.querySelector('.vhero .hv');
+    /* topo do início: vídeo ou vitrine 3D (o vitrine.js monta as peças) */
+    var hv = document.querySelector('.vhero');
+    var vit = conf.hero_mode === 'vitrine' && (window.BRANDS_VITRINE || []).some(function (s) { return s && s.media_url; });
+    if (hv) hv.classList.toggle('vit', !!vit);
+    var v = vit ? null : document.querySelector('.vhero .hv');
     if (v && conf.hero_video_url) {
       var atual = v.querySelector('source:not([media])');
       var mob = v.querySelector('source[media]');

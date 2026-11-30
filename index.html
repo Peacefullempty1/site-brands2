@@ -20,7 +20,8 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="painel.css?v=5">
+  <link rel="stylesheet" href="painel.css?v=6">
+  <link rel="stylesheet" href="vitrine.css?v=1">
   <link rel="stylesheet" href="pedido.css?v=5">
 </head>
 
@@ -87,6 +88,36 @@
           <source src="assets/hero.mp4" type="video/mp4">
         </video>
         <div class="hscrim"></div>
+        <div class="vt" id="vt" aria-label="Peças em destaque">
+          <div class="vt-stage" id="vtStage" aria-roledescription="carrossel"></div>
+          <div class="vt-ui" id="vtUi">
+            <div class="vt-copy">
+              <h2 class="vt-h vt-sw" data-txt="home-20" data-txt-rot="Início">Vista Confiança. Defina Seu Estilo.</h2>
+              <div class="vt-nome vt-sw" id="vtNome"></div>
+              <p class="vt-desc vt-sw" id="vtDesc"></p>
+              <button class="vt-cta vt-sw" id="vtCta" type="button" hidden><span data-txt="home-21" data-txt-rot="Início">Ver a peça</span> <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="vt-buy" id="vtBuy">
+              <div class="vt-preco vt-sw" id="vtPreco"></div>
+              <div class="vt-antigo vt-sw" id="vtAntigo"></div>
+              <small id="vtTamRot" data-txt="home-22" data-txt-rot="Início">Escolha o tamanho</small>
+              <div class="vt-tams" id="vtTams"></div>
+            </div>
+            <div class="vt-foot">
+              <div class="vt-social">
+                <a href="https://www.instagram.com/brandsoutletjv/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".8" fill="currentColor" /></svg></a>
+                <a href="https://www.tiktok.com/@brandsoutletje" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.5 3c.4 2.3 1.9 3.8 4.1 4v3.1c-1.5 0-2.9-.5-4.1-1.3v6.4a5.6 5.6 0 1 1-5.6-5.6c.3 0 .6 0 .9.1v3.2a2.5 2.5 0 1 0 1.6 2.3V3h3.1z" /></svg></a>
+              </div>
+              <div class="vt-tag" data-txt="home-23" data-txt-rot="Início">Vista melhor. Sinta-se melhor.</div>
+              <div class="vt-nav">
+                <button class="vt-arrow" id="vtPrev" type="button" aria-label="Peça anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+                <span class="vt-cont" id="vtCont" aria-live="polite"></span>
+                <button class="vt-arrow" id="vtNext" type="button" aria-label="Próxima peça"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+                <button class="vt-thumb" id="vtThumb" type="button" aria-label="Ver próxima peça"></button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="wrap h2c">
           <div>
             <p class="st"></p>
