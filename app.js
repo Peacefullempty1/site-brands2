@@ -27,7 +27,9 @@ if (window.supabase?.createClient && SUPABASE_URL && SUPABASE_KEY) {
   console.error('Supabase não foi configurado corretamente. Confira o config.js e o carregamento da biblioteca.');
 }
 
-const WA = '5547991404861', IMG = {
+/* WhatsApp: vem das configurações do painel (BRANDS_SITE); sem banco, usa o número de sempre */
+const SITE = window.BRANDS_SITE || {};
+const WA = SITE.whatsapp || '5547991404861', IMG = {
   "tex": "assets/tex.jpg",
   "sand": "assets/sand.jpg",
   "linen_f": "assets/linen_f.jpg",
@@ -109,7 +111,18 @@ $$('[data-wa]').forEach(a => a.href = wa(a.dataset.wa));
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const f = m => String(m / 60 | 0).padStart(2, '0') + 'h' + String(m % 60).padStart(2, '0');
 
+/* horários: do painel (BRANDS_SITE.hours / special_hours). Sem banco, usa os horários fixos abaixo. */
+const hm = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hrsDoPainel = d => {
+  const esp = (SITE.special_hours || []).find(x => x && x.data === ymd(d));
+  if (esp) return esp.fechado ? null : (hm(esp.abre) != null && hm(esp.fecha) != null ? [hm(esp.abre), hm(esp.fecha)] : null);
+  const dia = (SITE.hours || []).find(x => x && +x.dia === d.getDay());
+  return dia && !dia.fechado && hm(dia.abre) != null && hm(dia.fecha) != null ? [hm(dia.abre), hm(dia.fecha)] : null;
+};
+
 const hrs = d => {
+  if (Array.isArray(SITE.hours) && SITE.hours.length) return hrsDoPainel(d);
   const n = d.getDate();
   if (d.getFullYear() == 2026 && d.getMonth() == 10) {
     if ([2, 15, 20].includes(n)) return null;
@@ -409,10 +422,13 @@ const plural = nome => {
 
 function catalogoDasColecoes() {
   const out = [], vistos = new Set();
+  /* peças cadastradas no painel que não estão em nenhum look (só com banco) */
+  const avulsas = (window.BRANDS_AVULSOS || []).length
+    ? [{ nome: '', slug: '', ordem: -1, looks: [{ pecas: window.BRANDS_AVULSOS }] }] : [];
 
-  (window.BRANDS_COLECOES || [])
+  avulsas.concat((window.BRANDS_COLECOES || [])
     .filter(c => c.publicado !== false)
-    .sort((a, b) => (a.ordem || 0) - (b.ordem || 0))
+    .sort((a, b) => (a.ordem || 0) - (b.ordem || 0)))
     .forEach((c, ci) => (c.looks || []).forEach((l, li) => (l.pecas || []).forEach(pc => {
       if (!pc || !pc.codigo || vistos.has(pc.codigo)) return;
       vistos.add(pc.codigo);
@@ -423,11 +439,13 @@ function catalogoDasColecoes() {
 
       out.push({
         id: idDoCodigo(pc.codigo),
+        uuid: pc.uuid || null,
         n: pc.nome,
         ref: pc.codigo,
+        desc: pc.descricao || '',
         g: gen === 'f' ? 'Feminino' : gen === 'm' ? 'Masculino' : (FEM.test(pc.nome) ? 'Feminino' : 'Masculino'),
         c: pc.categoria || plural(pc.nome),
-        o: c.nome,
+        o: c.nome || 'Brands',
         col: c.nome,
         slug: c.slug,
         p: Number(pc.preco) || 0,
@@ -464,7 +482,7 @@ const pcard = p => {
   const tams = p.s.filter(s => s !== SEM_TAM);
   const sizes = tams.length ? `<div class="szs">${tams.map((s, i) => `<button class="sz${i ? '' : ' on'}" data-sz="${esc(s)}" aria-label="Tamanho ${esc(s)}">${esc(s)}</button>`).join('')}</div>` : '';
   const sub = p.ref ? 'Ref. ' + esc(p.ref) : `${p.g} · ${p.o} · ${p.c}`;
-  const consulta = p.ref ? `<a class="pd-wa" href="${wa('Olá! Vim pelo site da Brands Outlet e tenho interesse em: ' + p.n + ' (' + p.ref + '), ' + p.col + '.')}" target="_blank" rel="noopener">Consultar no WhatsApp</a>` : '';
+  const consulta = p.ref ? `<a class="pd-wa" href="${wa('Olá! Vim pelo site da Brands Outlet e tenho interesse em: ' + p.n + ' (' + p.ref + ')' + (p.col ? ', ' + p.col : '') + '.')}" target="_blank" rel="noopener">Consultar no WhatsApp</a>` : '';
 
   return `<article class="pd"><div class="pd-media"><div class="ph2"><img src="${esc(IMG[p.i])}" alt="${esc(p.n)}" loading="lazy" decoding="async">${p.col ? `<span class="pd-col">${esc(p.col)}</span>` : ''}</div><div class="pd-quick">${sizes}<button class="add" data-add="${p.id}">Adicionar à sacola</button>${consulta}</div></div><div class="pd-info"><div class="pd-top"><h3>${esc(p.n)}</h3><button class="heart${on ? ' on' : ''}" data-fav="${p.id}" aria-label="Favoritar ${esc(p.n)}" aria-pressed="${on}">${HEART}</button></div><small>${sub}${p.col ? `<span class="pd-col-m"> · ${esc(p.col)}</span>` : ''}</small><b class="pc2">${p.pd > p.p ? `<s>${Rm(p.pd)}</s> ` : ''}${Rm(p.p)}</b></div></article>`;
 };

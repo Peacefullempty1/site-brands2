@@ -1,6 +1,6 @@
 /* Explorar (home) e página de cada coleção. Lê tudo de collections.js; não mexe em login, carrinho nem Supabase. */
 (function () {
-  var WA = '5547991404861';
+  var WA = (window.BRANDS_SITE && window.BRANDS_SITE.whatsapp) || '5547991404861';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var brl = function (n) { return Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
   var lista = function () {
