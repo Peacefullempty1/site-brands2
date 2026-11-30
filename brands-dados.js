@@ -5,7 +5,7 @@
    - Se o banco não responder em alguns segundos, o site abre com o collections.js (o catálogo fixo).
    Depois disso carrega colecoes.js e app.js. */
 (function () {
-  var V = '6';
+  var V = '7';
   var CFG = window.BRANDS_CONFIG || {};
   var ESPERA = 5000;
   var feito = false;

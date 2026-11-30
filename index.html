@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="painel.css?v=4">
-  <link rel="stylesheet" href="pedido.css?v=3">
+  <link rel="stylesheet" href="pedido.css?v=4">
 </head>
 
 <body>
@@ -372,18 +372,20 @@
       <div id="ckbox"></div>
     </section>
     <section class="page wrap" id="p-carrinho" hidden>
-      <div class="ph">
-        <h1>Seu carrinho</h1>
+      <div class="sc-topo">
+        <p class="conta-eye">Seu pedido</p>
+        <h1>Sacola</h1>
       </div>
-      <div class="cart">
+      <div class="sc">
         <div id="cl"></div>
-        <aside class="sum" id="cs">
+        <aside class="sum sc-sum" id="cs">
           <h3>Resumo</h3>
           <div class="row"><span>Subtotal</span><b id="ct"></b></div>
-          <p class="sm">Cashback de 15% na próxima compra. Regras no WhatsApp.</p>
+          <div class="row sc-taxa"><span>Entrega</span><small>calculada ao finalizar</small></div>
+          <div class="row ck-total"><span>Total</span><b id="ct2"></b></div>
           <p class="sm">Reserve para buscar na loja ou receba em casa. Pague com PIX, cartão ou dinheiro.</p>
-          <div class="btns"><button class="btn red" data-checkout>Finalizar pedido</button><a class="btn ghost"
-              href="#categorias">Continuar comprando</a></div>
+          <button class="btn red" data-checkout>Finalizar pedido</button>
+          <a class="btn ghost" href="#categorias">Continuar comprando</a>
         </aside>
       </div>
     </section>
@@ -523,7 +525,7 @@
   <script src="config.js"></script>
   <script src="collections.js"></script>
   <!-- lê o catálogo do banco e depois carrega colecoes.js e app.js -->
-  <script src="brands-dados.js?v=6"></script>
+  <script src="brands-dados.js?v=7"></script>
 
   <!-- Carrossel de categorias da página inicial: setas e arrastar com o mouse (apenas visual, independente do app.js) -->
   <script>

@@ -93,7 +93,10 @@
         l.pecas.map(function (p) {
           return '<div class="peca"><span>' + esc(p.nome) + '<small>Ref. ' + esc(p.codigo) + '</small></span><b>' +
             (p.precoDe ? '<s>' + brl(p.precoDe) + '</s>' : '') + brl(p.preco) + '</b></div>' +
-            '<a class="wa" href="' + wa(p, c.nome) + '" target="_blank" rel="noopener">Consultar no WhatsApp</a>';
+            /* peça do catálogo: abre a janela da peça (tamanho, sacola, comprar agora) */
+            (typeof idDoCodigo === 'function' && typeof byId === 'function' && byId(idDoCodigo(p.codigo))
+              ? '<button class="wa col-ver" data-ver="' + idDoCodigo(p.codigo) + '">Ver peça e comprar</button>'
+              : '<a class="wa" href="' + wa(p, c.nome) + '" target="_blank" rel="noopener">Consultar no WhatsApp</a>');
         }).join('') + '</figcaption></figure>';
     }).concat((c.imagens || []).map(function (src) {
       return '<figure class="look"><img src="' + esc(src) + '" alt="' + esc(c.nome) + '" loading="lazy" decoding="async"></figure>';

@@ -509,9 +509,9 @@ const pcard = p => {
   const tams = p.s.filter(s => s !== SEM_TAM);
   const sizes = tams.length ? `<div class="szs">${tams.map((s, i) => `<button class="sz${i ? '' : ' on'}" data-sz="${esc(s)}" aria-label="Tamanho ${esc(s)}">${esc(s)}</button>`).join('')}</div>` : '';
   const sub = p.ref ? 'Ref. ' + esc(p.ref) : `${p.g} · ${p.o} · ${p.c}`;
-  const consulta = p.ref ? `<a class="pd-wa" href="${wa('Olá! Vim pelo site da Brands Outlet e tenho interesse em: ' + p.n + ' (' + p.ref + ')' + (p.col ? ', ' + p.col : '') + '.')}" target="_blank" rel="noopener">Consultar no WhatsApp</a>` : '';
+  const consulta = `<button class="pd-wa pd-comprar" data-comprar="${p.id}">Comprar agora</button>`;
 
-  return `<article class="pd"><div class="pd-media"><div class="ph2"><img src="${esc(IMG[p.i])}" alt="${esc(p.n)}" loading="lazy" decoding="async">${p.col ? `<span class="pd-col">${esc(p.col)}</span>` : ''}</div><div class="pd-quick">${sizes}<button class="add" data-add="${p.id}">Adicionar à sacola</button>${consulta}</div></div><div class="pd-info"><div class="pd-top"><h3>${esc(p.n)}</h3><button class="heart${on ? ' on' : ''}" data-fav="${p.id}" aria-label="Favoritar ${esc(p.n)}" aria-pressed="${on}">${HEART}</button></div><small>${sub}${p.col ? `<span class="pd-col-m"> · ${esc(p.col)}</span>` : ''}</small><b class="pc2">${p.pd > p.p ? `<s>${Rm(p.pd)}</s> ` : ''}${Rm(p.p)}</b></div></article>`;
+  return `<article class="pd"><div class="pd-media"><div class="ph2"><button class="pd-ver" data-ver="${p.id}" aria-label="Ver detalhes de ${esc(p.n)}"></button><img src="${esc(IMG[p.i])}" alt="${esc(p.n)}" loading="lazy" decoding="async">${p.col ? `<span class="pd-col">${esc(p.col)}</span>` : ''}</div><div class="pd-quick">${sizes}<button class="add" data-add="${p.id}">Adicionar à sacola</button>${consulta}</div></div><div class="pd-info"><div class="pd-top"><h3><button class="pd-nome" data-ver="${p.id}">${esc(p.n)}</button></h3><button class="heart${on ? ' on' : ''}" data-fav="${p.id}" aria-label="Favoritar ${esc(p.n)}" aria-pressed="${on}">${HEART}</button></div><small>${sub}${p.col ? `<span class="pd-col-m"> · ${esc(p.col)}</span>` : ''}</small><b class="pc2">${p.pd > p.p ? `<s>${Rm(p.pd)}</s> ` : ''}${Rm(p.p)}</b></div></article>`;
 };
 
 const lines = c => c.map((x, i) => {
@@ -535,9 +535,22 @@ function upCart() {
   rcart();
 }
 
+/* página da Sacola (no formato do carrinho da Pão na Chapa) */
+const linhasSacola = c => c.map((x, i) => {
+  const p = byId(x.id);
+  if (!p) return '';
+  return `<div class="sc-ln"><button class="sc-img" data-ver="${p.id}" aria-label="Ver ${esc(p.n)}"><img src="${esc(IMG[p.i])}" alt=""></button>
+    <div class="sc-meio"><button class="sc-nome" data-ver="${p.id}">${esc(p.n)}</button><small>${x.s !== SEM_TAM ? 'Tam. ' + esc(x.s) + ' · ' : ''}${Rm(p.p)} cada${p.ref ? ' · Ref. ' + esc(p.ref) : ''}</small>
+      <div class="sc-acoes"><div class="pj-qtd"><button data-q="-1" data-i="${i}" aria-label="Menos uma">−</button><span>${x.q}</span><button data-q="1" data-i="${i}" aria-label="Mais uma">+</button></div>
+      <button class="sc-rm" data-rm="${i}">Remover</button></div></div>
+    <b class="sc-val">${Rm(p.p * x.q)}</b></div>`;
+}).join('');
+
 function rcart() {
-  $('#cl').innerHTML = lines(cart);
+  $('#cl').innerHTML = cart.length ? linhasSacola(cart)
+    : '<div class="ck-vazio"><h2>Sua sacola está vazia</h2><p class="sm">Escolha suas peças e elas aparecem aqui.</p><a class="btn red" href="#categorias">Ver peças</a></div>';
   $('#ct').textContent = Rm(tot());
+  $('#ct2').textContent = Rm(tot());
   $('#cs').style.display = cart.length ? '' : 'none';
 }
 
@@ -549,6 +562,100 @@ const od = o => {
   document.body.classList.toggle('lock', o);
   hdrState();
 };
+
+/* ==========================================
+   JANELA DA PEÇA (como a janela de produto da Pão na Chapa)
+   Foto grande, nome, preço, código, coleção, tamanhos, quantidade,
+   "Adicionar à sacola" e "Comprar agora".
+========================================== */
+let pj = null, pjVolta = null;
+
+function comprarAgora(id, s, q) {
+  const k = cart.find(x => x.id == id && x.s === s);
+  k ? (k.q += q) : cart.push({ id: +id, s, q });
+  upCart();
+  fecharPeca(true);
+  checkout();
+}
+
+function abrirPeca(id) {
+  const p = byId(id);
+  if (!p) return;
+  pjVolta = document.activeElement;
+  if (!pj) {
+    pj = document.createElement('div');
+    pj.className = 'pj';
+    pj.hidden = true;
+    document.body.appendChild(pj);
+    pj.addEventListener('click', e => {
+      const b = e.target.closest('[data-pj]');
+      if (e.target === pj || (b && b.dataset.pj === 'fechar')) return fecharPeca();
+      if (!b) return;
+      const st = pj._st;
+      if (b.dataset.pj === 'tam') { st.s = b.dataset.v; pj.querySelectorAll('[data-pj="tam"]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); pj.querySelector('.pj-erro').textContent = ''; }
+      if (b.dataset.pj === 'mais') st.q = Math.min(10, st.q + 1);
+      if (b.dataset.pj === 'menos') st.q = Math.max(1, st.q - 1);
+      if (b.dataset.pj === 'mais' || b.dataset.pj === 'menos') { pj.querySelector('.pj-q').textContent = st.q; pj.querySelector('.pj-total').textContent = Rm(st.p.p * st.q); }
+      if (b.dataset.pj === 'add' || b.dataset.pj === 'comprar') {
+        if (!st.s) { pj.querySelector('.pj-erro').textContent = 'Escolha o tamanho.'; return; }
+        if (semLogin()) { fecharPeca(true); return pedirLogin(b.dataset.pj === 'add' ? 'Entre ou crie sua conta para adicionar peças à sacola.' : 'Entre ou crie sua conta para comprar.'); }
+        if (b.dataset.pj === 'comprar') return comprarAgora(st.p.id, st.s, st.q);
+        const k = cart.find(x => x.id == st.p.id && x.s === st.s);
+        k ? (k.q += st.q) : cart.push({ id: st.p.id, s: st.s, q: st.q });
+        upCart();
+        fecharPeca();
+        toast(st.p.n + (st.s !== SEM_TAM ? ' (' + st.s + ')' : '') + ' na sacola.', { href: '#carrinho', txt: 'Ver sacola' });
+      }
+      if (b.dataset.pj === 'fav') {
+        if (semLogin()) { fecharPeca(true); return pedirLogin('Entre ou crie sua conta para salvar seus favoritos.'); }
+        const on = !fav.includes(st.p.id);
+        fav = on ? [...fav, st.p.id] : fav.filter(x => x !== st.p.id);
+        sv('b_fav', fav);
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+        $$('[data-fav="' + st.p.id + '"]').forEach(h => { h.classList.toggle('on', on); h.setAttribute('aria-pressed', on); });
+        toast(on ? 'Salvo nos favoritos.' : 'Removido dos favoritos.');
+      }
+    });
+  }
+  const tams = p.s.filter(x => x !== SEM_TAM);
+  pj._st = { p, s: tams.length === 1 ? tams[0] : tams.length ? '' : SEM_TAM, q: 1 };
+  const on = fav.includes(p.id);
+  const desc = p.desc ? `<p class="pj-desc">${esc(p.desc)}</p>` : '';
+  pj.innerHTML = `<div class="pj-caixa" role="dialog" aria-modal="true" aria-labelledby="pjTit">
+    <button class="pj-x" data-pj="fechar" aria-label="Fechar">×</button>
+    <div class="pj-foto"><img src="${esc(IMG[p.i])}" alt="${esc(p.n)}"></div>
+    <div class="pj-info"><div class="pj-rola">
+      <p class="pj-eye">${esc([p.c, p.g].filter(Boolean).join(' · '))}</p>
+      <div class="pj-tit"><h2 id="pjTit">${esc(p.n)}</h2><button class="pj-fav heart${on ? ' on' : ''}" data-pj="fav" aria-label="Favoritar ${esc(p.n)}" aria-pressed="${on}">${HEART}</button></div>
+      <p class="pj-preco">${p.pd > p.p ? `<s>${Rm(p.pd)}</s> ` : ''}${Rm(p.p)}</p>
+      <p class="pj-ref">${p.ref ? 'Ref. ' + esc(p.ref) : ''}${p.col ? (p.ref ? ' · ' : '') + 'Coleção ' + esc(p.col) : ''}</p>
+      ${desc}
+      <div class="pj-bloco"><h3>Tamanho</h3>${tams.length
+      ? `<div class="pj-tams">${tams.map(x => `<button class="${pj._st.s === x ? 'on' : ''}" data-pj="tam" data-v="${esc(x)}" aria-pressed="${pj._st.s === x}">${esc(x)}</button>`).join('')}</div>`
+      : '<p class="sm">Tamanho a confirmar com a loja.</p>'}
+        <p class="pj-erro" role="alert"></p></div>
+      <div class="pj-bloco"><h3>Como receber</h3><p class="sm">Reserve para buscar na loja (R. Mário Lobo, 131, Centro) ou receba em casa. Pague com PIX, cartão ou dinheiro.</p></div>
+    </div>
+    <div class="pj-pe"><div class="pj-linha"><div class="pj-qtd"><button data-pj="menos" aria-label="Menos uma">−</button><span class="pj-q" aria-live="polite">1</span><button data-pj="mais" aria-label="Mais uma">+</button></div>
+      <button class="btn ghost pj-add" data-pj="add">Adicionar à sacola</button></div>
+      <button class="btn red pj-comprar" data-pj="comprar">Comprar agora · <span class="pj-total">${Rm(p.p)}</span></button></div></div>
+  </div>`;
+  pj.hidden = false;
+  document.body.classList.add('lock');
+  requestAnimationFrame(() => pj.classList.add('on'));
+  const x = pj.querySelector('.pj-x');
+  if (x) x.focus();
+}
+
+function fecharPeca(semFoco) {
+  if (!pj || pj.hidden) return;
+  pj.classList.remove('on');
+  pj.hidden = true;
+  document.body.classList.remove('lock');
+  if (!semFoco && pjVolta && pjVolta.focus) pjVolta.focus();
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && pj && !pj.hidden) fecharPeca(); });
+addEventListener('hashchange', () => fecharPeca(true));
 
 function add(id, s) {
   const k = cart.find(x => x.id == id && x.s === s);
@@ -876,7 +983,17 @@ document.addEventListener('click', e => {
 
   const D = t.dataset;
 
-  if (D.add) {
+  if (D.ver) {
+    abrirPeca(D.ver);
+  }
+  else if (D.comprar) {
+    /* Comprar agora: põe na sacola e vai direto para Finalizar pedido */
+    if (semLogin()) return pedirLogin('Entre ou crie sua conta para comprar.');
+    const card = t.closest('.pd');
+    const c = card && card.querySelector('.sz.on');
+    comprarAgora(D.comprar, c ? c.dataset.sz : byId(D.comprar).s[0], 1);
+  }
+  else if (D.add) {
     if (semLogin()) return pedirLogin('Entre ou crie sua conta para adicionar peças à sacola.');
     const c = t.closest('.pd').querySelector('.sz.on');
     add(D.add, c ? c.dataset.sz : byId(D.add).s[0]);

@@ -138,3 +138,82 @@
 .pdc-codigo small { color: var(--sand); font: 600 .72rem var(--sans); letter-spacing: .18em; text-transform: uppercase; }
 .pdc-codigo p { margin: 0; font: 400 3rem/1.1 var(--serif); letter-spacing: .35em; }
 .pdc-codigo span { font-size: .88rem; color: rgba(244, 236, 221, .75); }
+
+/* ---------- cartão da peça: foto e nome abrem a janela ---------- */
+.pd-ver { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
+.pd-ver:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.pd-nome { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pd-nome:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.pd-comprar { width: 100%; cursor: pointer; font-family: var(--sans); }
+.ph2 .pd-col { z-index: 2; pointer-events: none; }
+button.col-ver { background: none; border: 0; border-bottom: 1px solid currentColor; cursor: pointer; }
+
+/* ---------- janela da peça (como a da Pão na Chapa) ---------- */
+.pj { position: fixed; inset: 0; z-index: 350; display: grid; place-items: center; padding: clamp(0px, 3vw, 32px); background: rgba(20, 15, 12, .62); opacity: 0; transition: opacity .25s; }
+.pj.on { opacity: 1; }
+.pj[hidden], .toast[hidden] { display: none; }
+.pj-caixa { position: relative; width: min(1080px, 100%); height: min(760px, 100%); display: grid; grid-template-columns: 1.05fr 1fr; background: var(--bg); border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .35); transform: translateY(14px); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.pj.on .pj-caixa { transform: none; }
+.pj-x { position: absolute; top: 14px; right: 14px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--card); color: var(--ink); font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+.pj-foto { background: var(--card); min-height: 0; }
+.pj-foto img { width: 100%; height: 100%; object-fit: cover; }
+.pj-info { display: flex; flex-direction: column; min-height: 0; }
+.pj-rola { flex: 1; overflow-y: auto; padding: 46px clamp(22px, 3vw, 40px) 20px; }
+.pj-eye { margin: 0 0 8px; font: 600 .72rem var(--sans); letter-spacing: .24em; text-transform: uppercase; color: var(--cara); }
+.pj-tit { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding-right: 40px; }
+.pj-tit h2 { margin: 0; font: 400 clamp(2rem, 3.4vw, 2.9rem)/1.02 var(--serif); text-transform: uppercase; }
+.pj-fav { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); display: grid; place-items: center; }
+.pj-preco { margin: 14px 0 2px; font-size: 1.15rem; font-weight: 600; }
+.pj-preco s { color: var(--muted); font-weight: 400; margin-right: 6px; }
+.pj-ref { margin: 0; color: var(--muted); font-size: .9rem; }
+.pj-desc { margin: 14px 0 0; color: var(--muted); }
+.pj-bloco { border-top: 1.5px solid var(--line); margin-top: 22px; padding-top: 18px; }
+.pj-bloco h3 { margin: 0 0 12px; font: 600 .74rem var(--sans); letter-spacing: .2em; text-transform: uppercase; }
+.pj-bloco .sm { margin: 0; }
+.pj-tams { display: flex; flex-wrap: wrap; gap: 8px; }
+.pj-tams button { min-width: 52px; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: 500 .95rem var(--sans); cursor: pointer; }
+.pj-tams button:hover { border-color: var(--ink); }
+.pj-tams button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pj-erro { margin: 8px 0 0; color: var(--red); font-weight: 500; font-size: .92rem; }
+.pj-erro:empty { display: none; }
+.pj-pe { border-top: 1.5px solid var(--line); padding: 16px clamp(22px, 3vw, 40px); display: grid; gap: 10px; background: var(--card); }
+.pj-linha { display: flex; gap: 10px; }
+.pj-qtd { display: inline-flex; align-items: center; border: 1.5px solid var(--line); border-radius: 999px; background: var(--bg); }
+.pj-qtd button { width: 42px; height: 42px; border: 0; background: none; color: var(--ink); font-size: 1.2rem; cursor: pointer; border-radius: 50%; }
+.pj-qtd span { min-width: 22px; text-align: center; font-weight: 600; }
+.pj-add { flex: 1; }
+.pj-comprar { width: 100%; }
+@media (max-width: 860px) {
+  .pj { padding: 0; place-items: end stretch; }
+  .pj-caixa { grid-template-columns: 1fr; grid-template-rows: 40vh minmax(0, 1fr); height: 94vh; border-radius: 18px 18px 0 0; }
+  .pj-rola { padding-top: 22px; }
+  .pj-pe { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- Sacola (como o carrinho da Pão na Chapa) ---------- */
+.sc-topo { padding: clamp(18px, 3vw, 36px) 0 22px; border-bottom: 1.5px solid var(--line); margin-bottom: 26px; }
+.sc-topo h1 { margin: 0; font: 400 clamp(2.6rem, 6vw, 4.4rem)/1 var(--serif); text-transform: uppercase; }
+.sc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: clamp(20px, 4vw, 56px); align-items: start; padding-bottom: 80px; }
+#cl { border-top: 1.5px solid var(--line); }
+.sc-ln { display: flex; gap: 18px; align-items: flex-start; padding: 20px 0; border-bottom: 1.5px solid var(--line); }
+.sc-img { flex: none; width: 96px; height: 120px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--card); cursor: pointer; }
+.sc-img img { width: 100%; height: 100%; object-fit: cover; }
+.sc-meio { flex: 1; min-width: 0; display: grid; gap: 4px; justify-items: start; }
+.sc-nome { border: 0; padding: 0; background: none; color: var(--ink); text-align: left; font: 400 1.25rem/1.2 var(--serif); text-transform: uppercase; cursor: pointer; }
+.sc-meio small { color: var(--muted); font-size: .88rem; }
+.sc-acoes { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+.sc-rm { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sc-rm:hover { color: var(--red); }
+.sc-val { white-space: nowrap; font-size: 1.05rem; }
+.sc-sum { position: sticky; top: 90px; display: grid; gap: 12px; }
+.sc-sum .btn { width: 100%; text-align: center; }
+.sc-taxa small { color: var(--muted); }
+@media (max-width: 860px) {
+  .sc { grid-template-columns: 1fr; }
+  .sc-sum { position: static; }
+  .sc-img { width: 78px; height: 98px; }
+}
+/* a compra rápida fica por cima da foto (que abre a janela) */
+.pd-quick { z-index: 3; }
+.toast { pointer-events: none; }
+.toast a { pointer-events: auto; }
