@@ -695,7 +695,11 @@ function racc() {
   if (tab === 'config') $('#th').value = cfg.theme || 'auto';
 
   if (tab === 'admin' && isAdmin) {
-    if (window.BrandsPainel) window.BrandsPainel.abrir($('#ac'), { sb: sbClient, uid: sbUser.id, papel: sbProfile.role });
+    if (window.BrandsPainel) window.BrandsPainel.abrir($('#ac'), {
+      sb: sbClient, uid: sbUser.id, papel: sbProfile.role, nome: currentProfile()?.n || '',
+      /* ao sair do painel, Minha conta volta para Pedidos (senão o painel reabriria) */
+      aoFechar: () => { tab = 'pedidos'; }
+    });
     else $('#ac').innerHTML = '<p class="em">Não foi possível abrir o painel. Atualize a página.</p>';
   }
 }

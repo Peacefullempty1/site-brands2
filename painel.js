@@ -5,11 +5,16 @@
 (function () {
   'use strict';
 
-  var S = { sb: null, uid: null, papel: '', root: null, sec: 'resumo', d: null, edit: null, q: '', st: 'ativos', equipe: null, qe: '', confirma: null };
+  var S = { sb: null, uid: null, papel: '', nome: '', aoFechar: null, root: null, sec: 'resumo', d: null, edit: null, q: '', st: 'ativos', equipe: null, qe: '', confirma: null };
 
   var SECOES = [
-    ['resumo', 'Resumo'], ['produtos', 'Produtos'], ['colecoes', 'Coleções'], ['categorias', 'Categorias']
+    ['resumo', 'Visão geral'], ['produtos', 'Produtos'], ['colecoes', 'Coleções'], ['categorias', 'Categorias']
   ];
+  /* linha pequena acima do título de cada seção */
+  var CHAMADA = {
+    resumo: 'Como está a loja hoje', produtos: 'Preços, tamanhos e estoque', colecoes: 'Explorar da página inicial',
+    categorias: 'Tipos de peça', inicio: 'Vídeos do site', loja: 'Contato e funcionamento', equipe: 'Quem acessa o painel'
+  };
   var SECOES_ADMIN = [['inicio', 'Início do site'], ['loja', 'Loja e horários'], ['equipe', 'Equipe']];
   var PAPEIS = { customer: 'Cliente', vendedor: 'Vendedor', entregador: 'Entregador', admin: 'Administrador' };
   var DIAS = [[1, 'Segunda'], [2, 'Terça'], [3, 'Quarta'], [4, 'Quinta'], [5, 'Sexta'], [6, 'Sábado'], [0, 'Domingo']];
@@ -25,18 +30,43 @@
   var erroTxt = function (e) { return (e && (e.message || e.error_description)) || 'erro desconhecido'; };
 
   /* ---------- carregar ---------- */
+  /* o painel abre em tela cheia, por cima do site (como no painel da Pão na Chapa) */
   function abrir(el, o) {
-    S.root = el; S.sb = o.sb; S.uid = o.uid; S.papel = o.papel;
+    S.sb = o.sb; S.uid = o.uid; S.papel = o.papel; S.nome = o.nome || ''; S.aoFechar = o.aoFechar || null;
     if (!admin() && SECOES_ADMIN.some(function (s) { return s[0] === S.sec; })) S.sec = 'resumo';
     S.edit = null; S.equipe = null;
-    if (!el.dataset.pnLigado) { ligar(el); el.dataset.pnLigado = '1'; }
-    el.innerHTML = '<p class="sm">Carregando o painel...</p>';
+    var app = document.getElementById('pnl-app');
+    if (!app) {
+      app = document.createElement('div');
+      app.id = 'pnl-app';
+      app.setAttribute('role', 'dialog');
+      app.setAttribute('aria-label', 'Painel da loja');
+      document.body.appendChild(app);
+      ligar(app);
+    }
+    S.root = app;
+    document.body.classList.add('pnl-aberto');
+    if (el) el.innerHTML = '<p class="sm">O painel está aberto.</p>';
+    app.innerHTML = '<div class="pnl"><aside class="pnl-side"><p class="pnl-eye">Painel</p></aside><main class="pnl-main"><p class="sm">Carregando o painel...</p></main></div>';
     return carregar();
   }
 
-  function montado(el, uid) { return !!(el && el.querySelector('.pnl') && S.root === el && S.uid === uid); }
+  function fechar() {
+    var app = document.getElementById('pnl-app');
+    if (!app) return;
+    app.remove();
+    S.root = null;
+    document.body.classList.remove('pnl-aberto');
+    if (S.aoFechar) S.aoFechar();
+  }
+  /* qualquer navegação do site (Ver o site, voltar do navegador, menu) fecha o painel */
+  addEventListener('hashchange', fechar);
+
+  function montado(el, uid) { return !!(document.getElementById('pnl-app') && S.uid === uid); }
+
 
   async function carregar() {
+    S.trocou = true;
     var sb = S.sb;
     var q = [
       sb.from('products').select('*').order('sort').order('created_at', { ascending: false }),
@@ -51,26 +81,39 @@
       var r = await Promise.all(q);
       var falha = r.find(function (x) { return x.error; });
       if (falha) throw falha.error;
+      if (!S.root) return;
       S.d = { prod: r[0].data || [], cat: r[1].data || [], est: r[2].data || [], col: r[3].data || [], looks: r[4].data || [], li: r[5].data || [], conf: r[6].data || {} };
       render();
     } catch (e) {
       console.error('Painel:', e);
-      S.root.innerHTML = '<div class="pnl"><p class="em">Não foi possível carregar o painel (' + esc(erroTxt(e)) + '). Confira se as migrações 001, 002 e 003 foram rodadas no Supabase.</p><button type="button" class="btn ghost" data-pn="recarregar">Tentar de novo</button></div>';
+      if (!S.root) return;
+      S.root.innerHTML = '<div class="pnl"><aside class="pnl-side"><p class="pnl-eye">Painel</p><a class="pnl-site" href="#home">← Ver o site</a></aside><main class="pnl-main"><p class="em">Não foi possível carregar o painel (' + esc(erroTxt(e)) + '). Confira se as migrações 001, 002 e 003 foram rodadas no Supabase.</p><button type="button" class="btn ghost" data-pn="recarregar">Tentar de novo</button></main></div>';
     }
   }
 
   /* ---------- casca ---------- */
   function render() {
+    if (!S.root) return;
     var secs = SECOES.concat(admin() ? SECOES_ADMIN : []);
+    var nomeSec = (secs.find(function (x) { return x[0] === S.sec; }) || secs[0])[1];
+    var titulo = S.edit && S.edit.tipo === 'produto' ? (S.edit.obj.id ? 'Editar produto' : 'Novo produto')
+      : S.edit && S.edit.tipo === 'colecao' ? (S.edit.obj.id ? 'Editar coleção' : 'Nova coleção') : nomeSec;
+    var main = S.root.querySelector('.pnl-main'), rolagem = main && !S.trocou ? main.scrollTop : 0;
     S.root.innerHTML =
       '<div class="pnl">' +
-      '<header class="pn-top"><div><h2>Painel da loja</h2><p class="sm">' + (admin() ? 'Administrador: acesso completo' : 'Vendedor: produtos, preços, estoque e coleções') + '</p></div>' +
-      '<button type="button" class="chip" data-pn="recarregar">Atualizar dados</button></header>' +
-      '<nav class="pn-nav" aria-label="Seções do painel">' + secs.map(function (s) {
-        return '<button type="button" class="chip' + (S.sec === s[0] ? ' on' : '') + '" data-pn-sec="' + s[0] + '"' + (S.sec === s[0] ? ' aria-current="page"' : '') + '>' + s[1] + '</button>';
+      '<aside class="pnl-side"><p class="pnl-eye">Painel</p><p class="pnl-marca">BRANDS</p>' +
+      '<nav class="pnl-nav" aria-label="Seções do painel">' + secs.map(function (x) {
+        return '<button type="button" class="' + (S.sec === x[0] ? 'on' : '') + '" data-pn-sec="' + x[0] + '"' + (S.sec === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>';
       }).join('') + '</nav>' +
+      '<div class="pnl-pe"><p class="pnl-quem">' + esc(S.nome || 'Equipe') + '<small>' + (admin() ? 'Administrador' : 'Vendedor') + '</small></p>' +
+      '<a class="pnl-site" href="#home">← Ver o site</a></div></aside>' +
+      '<main class="pnl-main"><header class="pnl-cab"><div><p class="pnl-eye">' + esc(CHAMADA[S.sec] || '') + '</p><h1>' + esc(titulo) + '</h1></div>' +
+      '<button type="button" class="chip" data-pn="recarregar">Atualizar dados</button></header>' +
       '<p class="pn-msg" id="pn-msg" role="status" aria-live="polite"></p>' +
-      '<div class="pn-corpo">' + corpo() + '</div></div>';
+      '<div class="pn-corpo">' + corpo() + '</div></main></div>';
+    var m2 = S.root.querySelector('.pnl-main');
+    if (m2) m2.scrollTop = rolagem;
+    S.trocou = false;
   }
 
   function corpo() {
@@ -198,9 +241,8 @@
         featured: !!p.featured, active: !!p.active, sort: p.sort || 0
       } : { id: null, ref: '', name: '', price: '', compare_price: '', gender: 'Unissex', category_id: '', origin: '', sizes: 'P, M, G, GG', estoque: {}, description: '', photo_url: '', video_url: '', featured: false, active: true, sort: 0 }
     };
-    S.confirma = null;
+    S.confirma = null; S.trocou = true;
     render();
-    window.scrollTo({ top: S.root.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' });
   }
 
   var tamanhos = function (txt) { var vistos = {}; return String(txt || '').split(/[,;/\s]+/).map(function (t) { return t.trim().toUpperCase(); }).filter(function (t) { if (!t || vistos[t]) return false; vistos[t] = 1; return true; }); };
@@ -300,9 +342,8 @@
         focus: c.focus || '50% 50%', sort: c.sort || 0, published: !!c.published, featured: !!c.featured, looks: looks
       } : { id: null, name: '', slug: '', tagline: '', description: '', cover_url: '', video_url: '', video_mobile_url: '', poster_url: '', extra_images: [], focus: '50% 50%', sort: S.d.col.length + 1, published: true, featured: false, looks: [] }
     };
-    S.confirma = null;
+    S.confirma = null; S.trocou = true;
     render();
-    window.scrollTo({ top: S.root.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' });
   }
 
   function formColecao() {
@@ -582,9 +623,9 @@
   function ligar(el) {
     el.addEventListener('click', function (e) {
       var b = e.target.closest('button');
-      if (!b || !el.contains(b) || !el.querySelector('.pnl') && b.dataset.pn !== 'recarregar') return;
+      if (!b || !el.contains(b)) return;
       var D = b.dataset;
-      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; if (S.sec === 'equipe') S.equipe = null; return render(); }
+      if (D.pnSec) { S.sec = D.pnSec; S.edit = null; S.confirma = null; S.trocou = true; if (S.sec === 'equipe') S.equipe = null; return render(); }
       if (D.pnEdita) { S.sec = 'produtos'; return editarProduto(D.pnEdita); }
       if (D.pnCol) return editarColecao(D.pnCol);
       if (D.pnTira) { setK(S.edit.obj, D.pnTira, ''); return render(); }
@@ -600,7 +641,7 @@
       if (D.pnAtiva) return ativarConta(D.pnAtiva);
       switch (D.pn) {
         case 'recarregar': S.edit = null; S.equipe = null; return carregar();
-        case 'voltar': S.edit = null; S.confirma = null; return render();
+        case 'voltar': S.edit = null; S.confirma = null; S.trocou = true; return render();
         case 'desfazer': S.edit = null; return render();
         case 'novo-produto': S.sec = 'produtos'; return editarProduto(null);
         case 'nova-colecao': S.sec = 'colecoes'; return editarColecao(null);
